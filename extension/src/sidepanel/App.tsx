@@ -1,3 +1,112 @@
+import { useEffect, useRef, useState } from 'react';
+import type { DojoSnapshot, PanelMessage } from '../shared/messages';
+import './styles.css';
+
+const STATEMENT_PREVIEW_LINES = 6;
+
+type Status = 'loading' | 'ready' | 'not-connected';
+
 export function App() {
-  return <h1>Dojo Coach</h1>;
+  const [snapshot, setSnapshot] = useState<DojoSnapshot | null>(null);
+  const [status, setStatus] = useState<Status>('loading');
+  const activeTabId = useRef<number | null>(null);
+
+  useEffect(() => {
+    // Ask the active tab's content script for its current state.
+    async function loadActiveTab() {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      activeTabId.current = tab?.id ?? null;
+      if (tab?.id === undefined) {
+        setSnapshot(null);
+        setStatus('not-connected');
+        return;
+      }
+      try {
+        const res = (await chrome.tabs.sendMessage(tab.id, {
+          type: 'DOJO_GET_SNAPSHOT',
+        } satisfies PanelMessage)) as DojoSnapshot | null;
+        setSnapshot(res);
+        setStatus(res ? 'ready' : 'not-connected');
+      } catch {
+        // No content script in this tab (e.g. it was open before the extension loaded).
+        setSnapshot(null);
+        setStatus('not-connected');
+      }
+    }
+
+    // Live updates pushed by the content script; ignore other tabs.
+    function onMessage(msg: PanelMessage, sender: chrome.runtime.MessageSender) {
+      if (msg?.type === 'DOJO_SNAPSHOT' && sender.tab?.id === activeTabId.current) {
+        setSnapshot(msg.snapshot);
+        setStatus('ready');
+      }
+    }
+
+    const onActivated = () => void loadActiveTab();
+    chrome.runtime.onMessage.addListener(onMessage);
+    chrome.tabs.onActivated.addListener(onActivated);
+    void loadActiveTab();
+    return () => {
+      chrome.runtime.onMessage.removeListener(onMessage);
+      chrome.tabs.onActivated.removeListener(onActivated);
+    };
+  }, []);
+
+  return (
+    <main>
+      <header>
+        <h1>Dojo Coach</h1>
+      </header>
+      {status === 'loading' && <p className="muted">Connecting to the Dojo tab…</p>}
+      {status === 'not-connected' && (
+        <p className="muted">
+          Open a Dojo challenge in this tab. If one is already open, reload the page once so
+          Dojo Coach can read it.
+        </p>
+      )}
+      {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} />}
+    </main>
+  );
+}
+
+function SnapshotView({ snapshot }: { snapshot: DojoSnapshot }) {
+  const preview = snapshot.statement.split('\n').filter(Boolean).slice(0, STATEMENT_PREVIEW_LINES);
+  const result = snapshot.testResult;
+  const allPassed = result && result.total > 0 && result.passed === result.total;
+
+  return (
+    <>
+      <section>
+        <h2>Challenge</h2>
+        <p className="title">{snapshot.title || <span className="muted">Title not found</span>}</p>
+        {preview.length > 0 ? (
+          preview.map((line, i) => <p key={i}>{line}</p>)
+        ) : (
+          <p className="muted">Statement not found</p>
+        )}
+      </section>
+
+      <section>
+        <h2>Test result</h2>
+        {result ? (
+          <p className={allPassed ? 'badge pass' : 'badge fail'}>
+            Passed {result.passed}/{result.total}
+          </p>
+        ) : (
+          <p className="muted">No test run yet</p>
+        )}
+      </section>
+
+      <section>
+        <h2>Your code</h2>
+        {snapshot.code === null ? (
+          <p className="muted">Waiting for the editor…</p>
+        ) : (
+          <pre>{snapshot.code || ' '}</pre>
+        )}
+      </section>
+
+      <footer className="muted">Updated {new Date(snapshot.updatedAt).toLocaleTimeString()}</footer>
+    </>
+  );
 }

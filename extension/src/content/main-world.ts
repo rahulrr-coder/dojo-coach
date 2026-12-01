@@ -9,30 +9,32 @@ import { ISOLATED_SOURCE, MAIN_SOURCE, type MainToIsolated } from '../shared/mes
 import { isWorkoutPath } from '../shared/paths';
 
 interface MonacoLike {
-  editor?: { getModels?: () => Array<{ getValue: () => string }> };
+  editor?: { getModels?: () => Array<{ getValue: () => string; getLanguageId?: () => string }> };
 }
 
 const POLL_MS = 500;
 const PATH_CHECK_MS = 1000;
 let lastCode: string | null | undefined; // undefined = nothing sent yet
+let lastLanguage: string | null | undefined;
 let pollId: number | undefined;
 
 function onWorkout(): boolean {
   return isWorkoutPath(location.pathname);
 }
 
-function readCode(): string | null {
+function readEditor(): { code: string | null; language: string | null } {
   try {
     const monaco = (window as unknown as { monaco?: MonacoLike }).monaco;
     const model = monaco?.editor?.getModels?.()[0];
-    return model ? model.getValue() : null;
+    if (!model) return { code: null, language: null };
+    return { code: model.getValue(), language: model.getLanguageId?.() ?? null };
   } catch {
-    return null;
+    return { code: null, language: null };
   }
 }
 
-function send(code: string | null): void {
-  const msg: MainToIsolated = { source: MAIN_SOURCE, type: 'CODE', code };
+function send(code: string | null, language: string | null): void {
+  const msg: MainToIsolated = { source: MAIN_SOURCE, type: 'CODE', code, language };
   window.postMessage(msg, window.location.origin);
 }
 
@@ -40,10 +42,11 @@ function send(code: string | null): void {
 // challenge changes, without depending on Monaco's event API. Only changes are sent.
 function check(force = false): void {
   if (!onWorkout()) return;
-  const code = readCode();
-  if (force || code !== lastCode) {
+  const { code, language } = readEditor();
+  if (force || code !== lastCode || language !== lastLanguage) {
     lastCode = code;
-    send(code);
+    lastLanguage = language;
+    send(code, language);
   }
 }
 
@@ -58,6 +61,7 @@ function stopPolling(): void {
   window.clearInterval(pollId);
   pollId = undefined;
   lastCode = undefined;
+  lastLanguage = undefined;
 }
 
 // Dojo is a single-page app, so the path can change without a reload.

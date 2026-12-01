@@ -19,6 +19,7 @@ import {
 } from '../shared/messages';
 import { BUILD_ID } from '../shared/build';
 import { isWorkoutPath } from '../shared/paths';
+import { languageFromPath, normalizeLanguage } from '../shared/language';
 import { extractStatement, firstSentence, hashText, parseTestCase, splitSections } from './parse';
 
 const EDITOR_SELECTOR = '.monaco-editor';
@@ -30,6 +31,7 @@ const DEBOUNCE_MS = 300;
 const MAX_STATEMENT_CHARS = 8000;
 
 let code: string | null = null;
+let monacoLanguage: string | null = null;
 let lastSentJson = '';
 let timer: number | undefined;
 
@@ -162,6 +164,8 @@ function buildSnapshot(): DojoSnapshot {
     challengeKey: challenge?.id ?? '',
     challenge,
     code,
+    // Monaco's language id first, then the workout URL (/dojo/workout/java), else Python.
+    language: normalizeLanguage(monacoLanguage) ?? languageFromPath(location.pathname) ?? 'python',
     testResult: readTestResult(),
     updatedAt: Date.now(),
   };
@@ -228,9 +232,10 @@ function requestCode(): void {
 // ---- Wiring ----------------------------------------------------------------
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window) return;
-  const data = event.data as { source?: string; type?: string; code?: unknown } | null;
+  const data = event.data as { source?: string; type?: string; code?: unknown; language?: unknown } | null;
   if (data?.source !== MAIN_SOURCE || data.type !== 'CODE' || !isWorkoutPage()) return;
   code = typeof data.code === 'string' ? data.code : null;
+  monacoLanguage = typeof data.language === 'string' ? data.language : null;
   scheduleSend();
 });
 

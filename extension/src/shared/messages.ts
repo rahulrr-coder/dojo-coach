@@ -1,10 +1,17 @@
+import type { Language } from './language';
+
 // Message shapes shared by the content scripts and the side panel.
 
 // window.postMessage between the MAIN-world and isolated-world scripts.
 export const MAIN_SOURCE = 'dojo-coach-main';
 export const ISOLATED_SOURCE = 'dojo-coach-isolated';
 
-export type MainToIsolated = { source: typeof MAIN_SOURCE; type: 'CODE'; code: string | null };
+export type MainToIsolated = {
+  source: typeof MAIN_SOURCE;
+  type: 'CODE';
+  code: string | null;
+  language: string | null; // Monaco's language id for the current model, e.g. 'python', 'cpp'
+};
 export type IsolatedToMain = { source: typeof ISOLATED_SOURCE; type: 'REQUEST_CODE' };
 
 // chrome.runtime messages between the isolated script and the side panel.
@@ -41,6 +48,7 @@ export interface DojoSnapshot {
   challengeKey: string; // = challenge.id, or '' when no challenge is found
   challenge: Challenge | null; // null until the "Challenge #N" label is found
   code: string | null; // null until Monaco has loaded
+  language: Language; // from Monaco, else the workout URL, else 'python'
   testResult: TestResult | null; // null until the student runs the tests
   updatedAt: number;
 }

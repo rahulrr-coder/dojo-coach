@@ -3,6 +3,7 @@
 
 import { BACKEND_URL } from '../shared/config';
 import type { DojoSnapshot } from '../shared/messages';
+import { looksLikeError, type Language } from '../shared/language';
 
 export type Mode = 'start' | 'debug';
 export type Endpoint = '/coach' | '/diagnose';
@@ -25,7 +26,7 @@ export interface CoachRequest {
     statement: string;
     constraints: string;
     examples: string;
-    language: 'python';
+    language: Language;
     opened_hints: string[];
   };
   code: string;
@@ -77,7 +78,8 @@ export function buildRequest(
   const result = snapshot.testResult;
   const shown = result?.selectedCase && !result.selectedCase.hidden ? result.selectedCase : null;
   const output = shown?.output ?? '';
-  const isTraceback = output.trimStart().startsWith('Traceback');
+  // A traceback, Java exception, compiler error or JS error goes in error_text.
+  const isError = looksLikeError(output);
 
   return {
     challenge: {
@@ -86,7 +88,7 @@ export function buildRequest(
       statement: cap(statement, MAX_TEXT),
       constraints: cap(c?.constraints ?? '', MAX_TEXT),
       examples: cap(c?.examples ?? '', MAX_TEXT),
-      language: 'python',
+      language: snapshot.language ?? 'python',
       opened_hints: [], // TODO: read only the Dojo hints the student has already opened
     },
     code: cap(snapshot.code ?? '', MAX_CODE),
@@ -95,8 +97,8 @@ export function buildRequest(
       total: result?.total ?? 0,
       visible_input: cap(shown?.input ?? '', MAX_TEXT),
       expected_output: cap(shown?.expectedOutput ?? '', MAX_TEXT),
-      actual_output: isTraceback ? '' : cap(output, MAX_TEXT),
-      error_text: isTraceback ? cap(output, MAX_TEXT) : '',
+      actual_output: isError ? '' : cap(output, MAX_TEXT),
+      error_text: isError ? cap(output, MAX_TEXT) : '',
     },
     history_summary: '', // filled in once attempt memory exists
     mode,

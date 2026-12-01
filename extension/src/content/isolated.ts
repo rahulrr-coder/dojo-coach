@@ -140,7 +140,8 @@ function readSelectedCase(): TestCase | null {
 
 function readTestResult(): TestResult | null {
   const match = document.body.textContent?.match(TEST_RESULT_RE);
-  if (!match) return null;
+  // Dojo shows "You have passed 0/0 tests" while a run is in progress; skip it.
+  if (!match || Number(match[2]) === 0) return null;
   return {
     passed: Number(match[1]),
     total: Number(match[2]),

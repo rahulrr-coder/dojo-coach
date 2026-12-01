@@ -1,0 +1,108 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import llm
+from app.main import app
+
+client = TestClient(app)
+
+REQUEST = {
+    "challenge": {
+        "id": "abc123",
+        "title": "Challenge #1: Given a non-negative integer x, return the square root of x rounded down.",
+        "statement": "Return the square root of x rounded down.",
+        "constraints": "Do not use any built-in exponent, power, or square-root function.",
+        "examples": "8 -> 2",
+        "language": "python",
+        "opened_hints": [],
+    },
+    "code": "def my_sqrt(x):\n    return 0",
+    "test_run": {"passed": 2, "total": 15, "visible_input": "8", "expected_output": "2", "actual_output": "0", "error_text": ""},
+    "history_summary": "",
+    "mode": "start",
+    "level": 1,
+    "student_reply": "",
+}
+
+GOOD = {
+    "category": "approach",
+    "evidence": "likely",
+    "message": "Squares grow as numbers grow, so you can rule out large ranges at once.",
+    "question": "How could you use that to avoid checking every number?",
+    "level": 1,
+}
+
+
+def fake_llm(monkeypatch, replies):
+    calls = []
+
+    def complete(messages):
+        calls.append(messages)
+        return replies[min(len(calls), len(replies)) - 1]
+
+    monkeypatch.setattr(llm, "complete", complete)
+    return calls
+
+
+def test_health():
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ok"
+
+
+def test_coach_returns_contract_shape(monkeypatch):
+    fake_llm(monkeypatch, [json.dumps(GOOD)])
+    r = client.post("/coach", json=REQUEST)
+    assert r.status_code == 200
+    assert set(r.json()) == {"category", "evidence", "message", "question", "level"}
+    assert r.json()["level"] == 1
+
+
+def test_guard_retries_then_accepts(monkeypatch):
+    leaked = dict(GOOD, message="Try this:\n```python\nlo, hi = 0, x\n```")
+    calls = fake_llm(monkeypatch, [json.dumps(leaked), json.dumps(GOOD)])
+    r = client.post("/coach", json=REQUEST)
+    assert r.status_code == 200
+    assert r.json()["message"] == GOOD["message"]
+    assert len(calls) == 2
+
+
+def test_guard_falls_back_when_model_keeps_leaking(monkeypatch):
+    leaked = dict(GOOD, question="mid = (lo + hi) // 2")
+    fake_llm(monkeypatch, [json.dumps(leaked)])
+    r = client.post("/coach", json=REQUEST)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["category"] == "unknown"
+    assert "```" not in body["message"]
+
+
+def test_bad_json_falls_back(monkeypatch):
+    fake_llm(monkeypatch, ["not json"])
+    r = client.post("/coach", json=REQUEST)
+    assert r.status_code == 200
+    assert r.json()["category"] == "unknown"
+
+
+def test_diagnose_forces_debug_mode(monkeypatch):
+    calls = fake_llm(monkeypatch, [json.dumps(dict(GOOD, category="logic", evidence="observed"))])
+    r = client.post("/diagnose", json=REQUEST)
+    assert r.status_code == 200
+    assert "Mode: debug" in calls[0][1]["content"]
+    assert r.json()["evidence"] == "observed"
+
+
+def test_level_out_of_range_is_rejected():
+    r = client.post("/coach", json=dict(REQUEST, level=4))
+    assert r.status_code == 422
+
+
+def test_missing_key_returns_503(monkeypatch):
+    def complete(messages):
+        raise llm.LLMNotConfigured("OPENAI_API_KEY is not set in backend/.env")
+
+    monkeypatch.setattr(llm, "complete", complete)
+    r = client.post("/coach", json=REQUEST)
+    assert r.status_code == 503

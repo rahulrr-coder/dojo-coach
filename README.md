@@ -16,6 +16,7 @@ Dojo Coach sits next to the Dojo editor. It reads the problem, the student's cod
 - **Coaches in 3 levels:** a nudge, then the approach, then a reasoning breakdown. It never writes code, even at the last level.
 - **Explains failures:** sorts each failure into syntax, runtime, logic, edge case, efficiency, constraint violation or unknown, and says what it actually saw versus what it suspects.
 - **Remembers attempts:** keeps each attempt on the student's own computer so it builds on earlier hints instead of repeating them.
+- **Teach me in my own AI:** a button copies a tutoring prompt (UMPIRE method, one question at a time, never code) to paste into ChatGPT, Gemini, Claude or any assistant. No backend call and no key needed.
 - **Cold re-solve:** problems a student needed real help with come back 48 hours later with the coach switched off, to show whether they learned the pattern.
 
 ## How it works
@@ -94,6 +95,7 @@ Build options (environment variables for `npm run build`):
 - Code, test results and attempt history live in `chrome.storage.local` in the student's browser.
 - Each coaching request sends the current challenge text, code, latest test result and a short history summary to the backend, which forwards it to the model. The backend stores nothing and does not log student code.
 - There are no API keys in the extension. All model calls go through the backend.
+- **Copy prompt for my AI** puts a teaching prompt on the clipboard (problem, your code, latest test result, hints seen). Nothing is sent anywhere by the extension: you choose whether to paste it into another assistant, and that assistant's own privacy rules then apply.
 
 ## Tests
 

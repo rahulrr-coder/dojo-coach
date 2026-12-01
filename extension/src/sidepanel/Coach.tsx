@@ -10,6 +10,7 @@ import {
   type Endpoint,
   type Mode,
 } from './api';
+import { buildTeachPrompt } from '../shared/teachPrompt';
 import { STAGES, stageChipText, stageInfo, type Stage } from '../shared/umpire';
 import { attemptTrail, buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
 
@@ -50,6 +51,8 @@ export function Coach({
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [manualPrompt, setManualPrompt] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
   // A new challenge starts a new conversation.
@@ -58,6 +61,8 @@ export function Coach({
     setEntries([]);
     setDraft('');
     setError('');
+    setCopied(false);
+    setManualPrompt('');
   }, [snapshot.challengeKey]);
 
   useEffect(() => {
@@ -97,6 +102,20 @@ export function Coach({
     }
   }
 
+  // Must run straight from the click so the browser allows the clipboard write.
+  async function copyPrompt() {
+    const text = buildTeachPrompt(snapshot, memory);
+    try {
+      await navigator.clipboard.writeText(text);
+      setManualPrompt('');
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+      setManualPrompt(text); // show it so the student can select and copy it
+    }
+  }
+
   function start(next: Thread) {
     setEntries([]);
     void ask(next);
@@ -133,6 +152,22 @@ export function Coach({
         >
           Why did it fail?
         </button>
+      </div>
+
+      <div className="teach">
+        <button type="button" disabled={locked || !hasChallenge} onClick={() => void copyPrompt()}>
+          {copied ? 'Copied' : 'Copy prompt for my AI'}
+        </button>
+        <p className="muted small">
+          Works in any AI assistant. It's a better way to use AI, not a lock: if you ask it for the answer, it may give
+          in.
+        </p>
+        {manualPrompt && (
+          <>
+            <p className="muted small">Couldn't copy automatically: select and copy this text.</p>
+            <textarea className="manual-prompt" readOnly value={manualPrompt} rows={6} onFocus={(e) => e.currentTarget.select()} />
+          </>
+        )}
       </div>
 
       {locked && (

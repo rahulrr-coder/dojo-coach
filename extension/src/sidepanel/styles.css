@@ -517,3 +517,24 @@ button:disabled {
   background: var(--accent);
   color: var(--accent-fg);
 }
+
+/* ---- Teach me in my AI ---- */
+.teach {
+  margin: 0 0 8px;
+}
+
+.teach p {
+  margin: 4px 0 0;
+}
+
+.manual-prompt {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  font: 12px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--fg);
+}

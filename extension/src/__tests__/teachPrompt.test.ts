@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { buildTeachPrompt, MAX_PROMPT_CHARS } from '../shared/teachPrompt';
+import { emptyMemory, withHint, withTestRun } from '../shared/memory';
+import type { DojoSnapshot } from '../shared/messages';
+
+const CODE = 'def my_sqrt(x):\n    return x // 2';
+
+function snap(over: Partial<DojoSnapshot> = {}): DojoSnapshot {
+  return {
+    build: 'x',
+    url: 'x',
+    challengeKey: 'abc',
+    language: 'python',
+    code: CODE,
+    updatedAt: 0,
+    openedHints: ['Think about what squaring does.'],
+    challenge: {
+      id: 'abc',
+      label: 'Challenge #4',
+      title: 'Challenge #4: Integer square root.',
+      statement: 'Given x, return floor(sqrt(x)).',
+      inputFormat: 'One integer x',
+      outputFormat: 'One integer',
+      constraints: 'Do not use sqrt, pow or **.',
+      examples: 'Input: 8\nOutput: 2',
+    },
+    testResult: { passed: 1, total: 15, text: '', selectedCase: { hidden: false, input: '8', expectedOutput: '2', output: '4' } },
+    ...over,
+  };
+}
+
+function memory() {
+  let m = emptyMemory({ id: 'abc', title: 't', language: 'python' }, 0);
+  m = withTestRun(m, 1, 15, '');
+  m = withTestRun(m, 12, 15, '');
+  return withHint(m, { mode: 'start', level: 1, category: 'approach', stage: 'understand', message: 'Notice how squares grow.' });
+}
+
+describe('buildTeachPrompt', () => {
+  const text = buildTeachPrompt(snap(), memory());
+
+  it('sets the tutor role, the rules and the closing line', () => {
+    expect(text).toContain("You are a Socratic DSA tutor using the UMPIRE method");
+    expect(text).toContain("Teach me; don't solve it.");
+    expect(text).toMatch(/one question at a time/i);
+    expect(text).toMatch(/Never write code or the final solution, in any language/);
+    expect(text).toMatch(/after I have tried 3 times/);
+    expect(text).toMatch(/constraints/i);
+    expect(text.endsWith("Start by asking which UMPIRE step I'm stuck on.")).toBe(true);
+  });
+
+  it('includes the problem, language, code, failing case, trail and hints seen', () => {
+    expect(text).toContain('Integer square root');
+    expect(text).toContain('Given x, return floor(sqrt(x)).');
+    expect(text).toContain('Do not use sqrt, pow or **.');
+    expect(text).toContain('Language: Python');
+    expect(text).toContain(CODE);
+    expect(text).toContain('Tests passed: 1/15');
+    expect(text).toContain('Failing case input: 8');
+    expect(text).toContain('Expected output: 2');
+    expect(text).toContain('My output: 4');
+    expect(text).toContain('Attempts: 1/15 → 12/15');
+    expect(text).toContain('Dojo hint: Think about what squaring does.');
+    expect(text).toContain('Notice how squares grow.');
+  });
+
+  it('puts only the student\'s own code inside code fences', () => {
+    const fences = text.match(/```[\s\S]*?```/g) ?? [];
+    expect(fences).toHaveLength(1);
+    expect(fences[0]!).toBe('```\n' + CODE + '\n```');
+    // Nothing outside the fence looks like code the template added.
+    const outside = text.replace(fences[0]!, '');
+    expect(outside).not.toMatch(/```|\bdef \w+\(|\bfor \(|#include|public static/);
+  });
+
+  it('stays under the length cap even for huge input', () => {
+    const big = 'word '.repeat(5000);
+    const hugeSnap = snap({ code: 'x = 1\n'.repeat(3000) });
+    hugeSnap.challenge = { ...hugeSnap.challenge!, statement: big, constraints: big, examples: big };
+    hugeSnap.openedHints = [big, big, big];
+    hugeSnap.testResult!.selectedCase = { hidden: false, input: big, expectedOutput: big, output: big };
+    const out = buildTeachPrompt(hugeSnap, memory());
+    expect(out.length).toBeLessThanOrEqual(MAX_PROMPT_CHARS);
+    expect(out.endsWith("Start by asking which UMPIRE step I'm stuck on.")).toBe(true);
+    expect(out).toContain('Socratic DSA tutor');
+  });
+
+  it('handles an empty editor, no test run and no memory', () => {
+    const out = buildTeachPrompt(snap({ code: '', testResult: null, openedHints: [] }), null);
+    expect(out).toContain('(nothing written yet)');
+    expect(out).toContain('not run yet');
+    expect(out).not.toContain('```');
+  });
+
+  it('does not show a hidden test case', () => {
+    const out = buildTeachPrompt(
+      snap({ testResult: { passed: 3, total: 15, text: '', selectedCase: { hidden: true, input: '', expectedOutput: '', output: '' } } }),
+      null,
+    );
+    expect(out).toContain('Tests passed: 3/15');
+    expect(out).not.toContain('Failing case input');
+  });
+});

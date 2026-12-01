@@ -6,7 +6,8 @@
   "permissions": [
     "sidePanel",
     "scripting",
-    "storage"
+    "storage",
+    "clipboardWrite"
   ],
   "host_permissions": [
     "https://kalvium.community/*",

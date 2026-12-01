@@ -6,17 +6,10 @@ import { useResolve, type ResolveState } from './useResolve';
 import { ComparisonCard, DueCards } from './ResolveCards';
 import type { ChallengeMemory } from '../shared/memory';
 import type { DebugDump, DojoSnapshot, PanelMessage } from '../shared/messages';
-import type { Language } from '../shared/language';
+import { LANGUAGE_LABELS } from '../shared/language';
 import './styles.css';
 
 const SHOW_DEBUG = import.meta.env.VITE_SHOW_DEBUG === 'true';
-
-const LANGUAGE_LABELS: Record<Language, string> = {
-  python: 'Python',
-  cpp: 'C++',
-  java: 'Java',
-  javascript: 'JavaScript',
-};
 
 type Status = 'loading' | 'ready' | 'not-connected';
 

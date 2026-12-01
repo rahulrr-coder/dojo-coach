@@ -37,3 +37,10 @@ export function looksLikeError(output: string): boolean {
     text,
   );
 }
+
+export const LANGUAGE_LABELS: Record<Language, string> = {
+  python: 'Python',
+  cpp: 'C++',
+  java: 'Java',
+  javascript: 'JavaScript',
+};

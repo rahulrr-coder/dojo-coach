@@ -70,28 +70,57 @@ export function App() {
 }
 
 function SnapshotView({ snapshot }: { snapshot: DojoSnapshot }) {
-  const preview = snapshot.statement.split('\n').filter(Boolean).slice(0, STATEMENT_PREVIEW_LINES);
+  const challenge = snapshot.challenge;
+  const preview = (challenge?.statement ?? '').split('\n').filter(Boolean).slice(0, STATEMENT_PREVIEW_LINES);
   const result = snapshot.testResult;
   const allPassed = result && result.total > 0 && result.passed === result.total;
+  const testCase = result?.selectedCase;
 
   return (
     <>
       <section>
         <h2>Challenge</h2>
-        <p className="title">{snapshot.title || <span className="muted">Title not found</span>}</p>
-        {preview.length > 0 ? (
-          preview.map((line, i) => <p key={i}>{line}</p>)
+        {challenge ? (
+          <>
+            <p className="title">{challenge.title}</p>
+            {preview.length > 0 ? (
+              preview.map((line, i) => <p key={i}>{line}</p>)
+            ) : (
+              <p className="muted">Statement not found</p>
+            )}
+            {challenge.constraints && (
+              <>
+                <h3>Constraints</h3>
+                <p className="prewrap">{challenge.constraints}</p>
+              </>
+            )}
+            <p className="muted small">ID {challenge.id}</p>
+          </>
         ) : (
-          <p className="muted">Statement not found</p>
+          <p className="muted">No "Challenge #N" label found on the page</p>
         )}
       </section>
 
       <section>
         <h2>Test result</h2>
         {result ? (
-          <p className={allPassed ? 'badge pass' : 'badge fail'}>
-            Passed {result.passed}/{result.total}
-          </p>
+          <>
+            <p className={allPassed ? 'badge pass' : 'badge fail'}>
+              Passed {result.passed}/{result.total}
+            </p>
+            {testCase?.hidden && <p className="muted">Selected case: hidden test case</p>}
+            {testCase && !testCase.hidden && (
+              <>
+                <h3>Input</h3>
+                <pre>{testCase.input || ' '}</pre>
+                <h3>Expected output</h3>
+                <pre>{testCase.expectedOutput || ' '}</pre>
+                <h3>Your output</h3>
+                <pre>{testCase.output || ' '}</pre>
+              </>
+            )}
+            {!testCase && <p className="muted">Selected test case not found</p>}
+          </>
         ) : (
           <p className="muted">No test run yet</p>
         )}

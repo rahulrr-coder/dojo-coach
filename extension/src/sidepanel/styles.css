@@ -54,6 +54,21 @@ section p {
   margin: 0 0 4px;
 }
 
+h3 {
+  font-size: 12px;
+  font-weight: 600;
+  margin: 10px 0 4px;
+}
+
+.prewrap {
+  white-space: pre-wrap;
+}
+
+.small {
+  font-size: 12px;
+  margin-top: 8px;
+}
+
 .title {
   font-weight: 600;
 }

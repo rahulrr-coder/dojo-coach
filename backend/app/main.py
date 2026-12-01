@@ -4,6 +4,7 @@ import logging
 import time
 import uuid
 
+import openai
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -67,6 +68,24 @@ def _run(req: CoachRequest) -> CoachResponse:
     except llm.LLMNotConfigured as err:
         log.error("llm not configured: %s", err)
         raise HTTPException(status_code=503, detail=str(err)) from err
+    except openai.AuthenticationError as err:
+        log.error("model provider rejected the API key (401)")
+        raise HTTPException(
+            status_code=502,
+            detail="Model provider rejected the API key (401). Check OPENAI_API_KEY in backend/.env, "
+            "and set OPENAI_BASE_URL if the key is not from OpenAI.",
+        ) from err
+    except openai.NotFoundError as err:
+        log.error("model or endpoint not found (404): %s", llm.model_name())
+        raise HTTPException(
+            status_code=502, detail="Model not found (404). Check OPENAI_MODEL in backend/.env."
+        ) from err
+    except openai.RateLimitError as err:
+        log.error("rate limited or out of quota (429)")
+        raise HTTPException(status_code=502, detail="Model provider rate limit or quota reached (429).") from err
+    except openai.APIConnectionError as err:
+        log.error("could not connect to the model provider")
+        raise HTTPException(status_code=502, detail="Could not connect to the model provider.") from err
     except Exception as err:  # model or network failure
         log.exception("coaching failed")
         raise HTTPException(status_code=502, detail="The coach could not reach the model. Try again.") from err

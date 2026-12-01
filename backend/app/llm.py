@@ -15,7 +15,13 @@ def _client() -> OpenAI:
     key = os.getenv("OPENAI_API_KEY")
     if not key:
         raise LLMNotConfigured("OPENAI_API_KEY is not set in backend/.env")
-    return OpenAI(api_key=key, timeout=float(os.getenv("LLM_TIMEOUT_SECONDS", "30")))
+    # OPENAI_BASE_URL is only needed when the key comes from an OpenAI-compatible
+    # provider other than OpenAI itself; leave it empty for a normal OpenAI key.
+    return OpenAI(
+        api_key=key.strip(),
+        base_url=os.getenv("OPENAI_BASE_URL") or None,
+        timeout=float(os.getenv("LLM_TIMEOUT_SECONDS", "30")),
+    )
 
 
 def model_name() -> str:

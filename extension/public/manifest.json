@@ -5,7 +5,8 @@
   "description": "Coaches Kalvium students on Dojo problems without giving them code.",
   "permissions": [
     "sidePanel",
-    "scripting"
+    "scripting",
+    "storage"
   ],
   "host_permissions": [
     "https://kalvium.community/*",

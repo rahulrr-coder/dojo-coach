@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { BUILD_ID } from '../shared/build';
 import { Coach } from './Coach';
+import { useChallengeMemory } from './useMemory';
+import type { ChallengeMemory } from '../shared/memory';
 import type { DebugDump, DojoSnapshot, PanelMessage } from '../shared/messages';
 import type { Language } from '../shared/language';
 import './styles.css';
@@ -20,6 +22,7 @@ export function App() {
   const [snapshot, setSnapshot] = useState<DojoSnapshot | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const activeTabId = useRef<number | null>(null);
+  const memory = useChallengeMemory(status === 'ready' ? snapshot : null);
 
   useEffect(() => {
     // Ask the active tab's content script for its current state.
@@ -79,7 +82,7 @@ export function App() {
           automatically.
         </p>
       )}
-      {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} />}
+      {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} memory={memory} />}
       {SHOW_DEBUG && (
         <details className="developer">
           <summary>Developer</summary>
@@ -161,7 +164,7 @@ function DebugDumpButton({ tabId }: { tabId: MutableRefObject<number | null> }) 
   );
 }
 
-function SnapshotView({ snapshot }: { snapshot: DojoSnapshot }) {
+function SnapshotView({ snapshot, memory }: { snapshot: DojoSnapshot; memory: ChallengeMemory | null }) {
   const challenge = snapshot.challenge;
   const testCase = snapshot.testResult?.selectedCase;
   // A visible case whose output differs from the expected output.
@@ -172,7 +175,7 @@ function SnapshotView({ snapshot }: { snapshot: DojoSnapshot }) {
 
   return (
     <>
-      <Coach snapshot={snapshot} />
+      <Coach snapshot={snapshot} memory={memory} />
 
       {challenge && (
         <details className="fold">

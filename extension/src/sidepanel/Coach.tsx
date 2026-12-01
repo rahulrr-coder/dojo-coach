@@ -10,6 +10,7 @@ import {
   type Endpoint,
   type Mode,
 } from './api';
+import { attemptTrail, buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
 
 const CATEGORY_LABELS: Record<Category, string> = {
   approach: 'Approach',
@@ -34,7 +35,7 @@ type Entry =
   | { kind: 'coach'; reply: CoachResponse; level: number; mode: Mode }
   | { kind: 'student'; text: string };
 
-export function Coach({ snapshot }: { snapshot: DojoSnapshot }) {
+export function Coach({ snapshot, memory }: { snapshot: DojoSnapshot; memory: ChallengeMemory | null }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState('');
@@ -60,7 +61,17 @@ export function Coach({ snapshot }: { snapshot: DojoSnapshot }) {
     if (studentReply) setEntries((e) => [...e, { kind: 'student', text: studentReply.trim() }]);
     try {
       // Uses the latest snapshot, so the coach sees the current code and test result.
-      const res = await callCoach(next.endpoint, buildRequest(snapshot, next.mode, next.level, studentReply));
+      // The summary covers earlier hints and replies, so this hint builds on them.
+      const summary = buildHistorySummary(memory);
+      const res = await callCoach(
+        next.endpoint,
+        buildRequest(snapshot, next.mode, next.level, studentReply, summary),
+      );
+      const ref = refOf(snapshot);
+      if (ref) {
+        void recordHint(ref, { mode: next.mode, level: next.level, category: res.category, message: res.message });
+        if (studentReply.trim()) void recordReply(ref, studentReply.trim());
+      }
       setThread(next);
       setEntries((e) => [...e, { kind: 'coach', reply: res, level: next.level, mode: next.mode }]);
       if (studentReply) setDraft('');
@@ -81,8 +92,11 @@ export function Coach({ snapshot }: { snapshot: DojoSnapshot }) {
   const failing = !!result && result.passed < result.total;
   const atMaxLevel = !!thread && thread.level >= MAX_LEVEL;
 
+  const trail = attemptTrail(memory);
+
   return (
     <section className="coach">
+      {trail && <p className="trail">{trail}</p>}
       <div className="actions">
         <button
           type="button"

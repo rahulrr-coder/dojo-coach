@@ -65,6 +65,7 @@ export function buildRequest(
   mode: Mode,
   level: number,
   studentReply = '',
+  historySummary = '',
 ): CoachRequest {
   const c = snapshot.challenge;
   const statement = [
@@ -100,7 +101,7 @@ export function buildRequest(
       actual_output: isError ? '' : cap(output, MAX_TEXT),
       error_text: isError ? cap(output, MAX_TEXT) : '',
     },
-    history_summary: '', // filled in once attempt memory exists
+    history_summary: cap(historySummary, 4000),
     mode,
     level: Math.min(Math.max(Math.round(level), 1), MAX_LEVEL),
     student_reply: cap(studentReply.trim(), MAX_REPLY),

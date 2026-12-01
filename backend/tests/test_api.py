@@ -129,3 +129,21 @@ def test_level1_leak_is_retried(monkeypatch):
     assert r.status_code == 200
     assert r.json()["message"] == GOOD["message"]
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("raw,expected", [("C++", "cpp"), ("java", "java"), ("NodeJS", "javascript"), ("", "python")])
+def test_language_is_normalised_and_sent_to_model(monkeypatch, raw, expected):
+    from app.schemas import LANGUAGE_NAMES
+
+    calls = fake_llm(monkeypatch, [json.dumps(GOOD)])
+    body = json.loads(json.dumps(REQUEST))
+    body["challenge"]["language"] = raw
+    r = client.post("/coach", json=body)
+    assert r.status_code == 200
+    assert f"Language: {LANGUAGE_NAMES[expected]}" in calls[0][1]["content"]
+
+
+def test_unknown_language_is_rejected():
+    body = json.loads(json.dumps(REQUEST))
+    body["challenge"]["language"] = "ruby"
+    assert client.post("/coach", json=body).status_code == 422

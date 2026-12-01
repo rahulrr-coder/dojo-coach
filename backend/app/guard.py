@@ -21,9 +21,31 @@ _STATEMENT_LINE = re.compile(
     re.VERBOSE,
 )
 
+# C++, Java and JavaScript statements.
+_C_STYLE_LINE = re.compile(
+    r"""^\s*(
+        \#include\b | using\s+namespace\b
+      | (public|private|protected|static|final)\b.*[({]
+      | ((unsigned|signed|long|short)\s+)*(int|long|double|float|char|bool|boolean|auto|void|string|String|var|let|const|vector\s*<[^>]*>|List\s*<[^>]*>|Map\s*<[^>]*>|Set\s*<[^>]*>)\s+[A-Za-z_]\w*(\s*\[\s*\])?\s*(=|;|\(|,|\[)
+      | (for|while|if|switch)\s*\(.*\)
+      | (else\b.*\{|\}\s*else\b)
+      | function\b\s*\w*\s*\(
+      | (class|interface)\s+\w+.*\{
+      | [{}]\s*;?\s*$
+      | return\b.*;
+      | .*\b(cout|cin)\s*(<<|>>)
+      | .*\bstd::\w+
+      | .*\b(System\.out\.print\w*|console\.log|Math\.(sqrt|pow|floor)|Integer\.parseInt|Scanner)\s*\(
+      | .*=>\s*[{(\w]
+      | .*[=(\[\])}]\s*;\s*$
+      | .*\b\w+\s*(=|\+=|-=|\*=|/=)\s*[^=\s].*;\s*$
+    )""",
+    re.VERBOSE,
+)
+
 # Inline `code` is fine for a short name like `mid` or `nums`, not for an expression.
 _INLINE = re.compile(r"`([^`]+)`")
-_EXPRESSION = re.compile(r"[=()\[\]{}:;]|\b(for|while|return|def|in range)\b")
+_EXPRESSION = re.compile(r"[=()\[\]{}:;<>+*/%&|!]|->|\b(for|while|return|def|in range|new|function)\b")
 
 
 def find_code(text: str) -> str | None:
@@ -33,7 +55,7 @@ def find_code(text: str) -> str | None:
     if _FENCE.search(text):
         return "code fence"
     for line in text.splitlines():
-        if _STATEMENT_LINE.match(line):
+        if _STATEMENT_LINE.match(line) or _C_STYLE_LINE.match(line):
             return f"code-like line: {line.strip()[:60]}"
     for snippet in _INLINE.findall(text):
         if _EXPRESSION.search(snippet) or len(snippet) > 30:

@@ -11,6 +11,15 @@ import './styles.css';
 
 const SHOW_DEBUG = import.meta.env.VITE_SHOW_DEBUG === 'true';
 
+// Developer builds only: sidepanel.html?tab=<tabId> opened as a normal tab follows that
+// tab instead of the active one, so browser automation (which can't see the real side
+// panel) can test the panel next to a Dojo tab. Ignored in normal builds.
+function pinnedTabId(): number | null {
+  if (!SHOW_DEBUG) return null;
+  const id = Number(new URLSearchParams(location.search).get('tab'));
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 type Status = 'loading' | 'ready' | 'not-connected';
 
 export function App() {
@@ -23,7 +32,8 @@ export function App() {
   useEffect(() => {
     // Ask the active tab's content script for its current state.
     async function loadActiveTab() {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      const pinned = pinnedTabId();
+      const tab = pinned !== null ? { id: pinned } : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
       activeTabId.current = tab?.id ?? null;
       if (tab?.id === undefined) {
         setSnapshot(null);
@@ -51,7 +61,9 @@ export function App() {
       }
     }
 
-    const onActivated = () => void loadActiveTab();
+    const onActivated = () => {
+      if (pinnedTabId() === null) void loadActiveTab();
+    };
     chrome.runtime.onMessage.addListener(onMessage);
     chrome.tabs.onActivated.addListener(onActivated);
     void loadActiveTab();

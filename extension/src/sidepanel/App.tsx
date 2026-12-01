@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { BUILD_ID } from '../shared/build';
 import { Coach } from './Coach';
 import { useChallengeMemory } from './useMemory';
+import { useResolve, type ResolveState } from './useResolve';
+import { ComparisonCard, DueCards } from './ResolveCards';
 import type { ChallengeMemory } from '../shared/memory';
 import type { DebugDump, DojoSnapshot, PanelMessage } from '../shared/messages';
 import type { Language } from '../shared/language';
@@ -23,6 +25,7 @@ export function App() {
   const [status, setStatus] = useState<Status>('loading');
   const activeTabId = useRef<number | null>(null);
   const memory = useChallengeMemory(status === 'ready' ? snapshot : null);
+  const resolve = useResolve(status === 'ready' ? snapshot : null, memory);
 
   useEffect(() => {
     // Ask the active tab's content script for its current state.
@@ -82,10 +85,13 @@ export function App() {
           automatically.
         </p>
       )}
-      {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} memory={memory} />}
+      <DueCards items={resolve.dueOthers} />
+      {status === 'ready' && snapshot && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
+      {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} memory={memory} locked={resolve.locked} />}
       {SHOW_DEBUG && (
         <details className="developer">
           <summary>Developer</summary>
+          <DemoToggle resolve={resolve} />
           <DebugDumpButton tabId={activeTabId} />
           {status === 'ready' && snapshot && <DeveloperInfo snapshot={snapshot} />}
         </details>
@@ -130,6 +136,17 @@ function TestChip({ snapshot }: { snapshot: DojoSnapshot }) {
   );
 }
 
+// Only rendered when VITE_SHOW_DEBUG=true. Demo mode shortens the cold re-solve
+// delay from 48 hours to 2 minutes.
+function DemoToggle({ resolve }: { resolve: ResolveState }) {
+  return (
+    <label className="demo-toggle">
+      <input type="checkbox" checked={resolve.demo} onChange={(e) => resolve.setDemo(e.target.checked)} /> Demo mode (cold
+      re-solve after 2 minutes, retry after 1)
+    </label>
+  );
+}
+
 // TODO: remove before demo. Logs the left pane and test-result HTML so the
 // text-based readers can be adjusted if Dojo's structure differs.
 function DebugDumpButton({ tabId }: { tabId: MutableRefObject<number | null> }) {
@@ -164,7 +181,15 @@ function DebugDumpButton({ tabId }: { tabId: MutableRefObject<number | null> }) 
   );
 }
 
-function SnapshotView({ snapshot, memory }: { snapshot: DojoSnapshot; memory: ChallengeMemory | null }) {
+function SnapshotView({
+  snapshot,
+  memory,
+  locked,
+}: {
+  snapshot: DojoSnapshot;
+  memory: ChallengeMemory | null;
+  locked: boolean;
+}) {
   const challenge = snapshot.challenge;
   const testCase = snapshot.testResult?.selectedCase;
   // A visible case whose output differs from the expected output.
@@ -175,7 +200,7 @@ function SnapshotView({ snapshot, memory }: { snapshot: DojoSnapshot; memory: Ch
 
   return (
     <>
-      <Coach snapshot={snapshot} memory={memory} />
+      <Coach snapshot={snapshot} memory={memory} locked={locked} />
 
       {challenge && (
         <details className="fold">

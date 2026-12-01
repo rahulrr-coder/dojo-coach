@@ -429,3 +429,54 @@ button:disabled {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* ---- Cold re-solve ---- */
+.resolve-card {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warn);
+  border-radius: 8px;
+  background: var(--code-bg);
+}
+
+.resolve-card.won {
+  border-left-color: var(--pass);
+}
+
+.resolve-card p {
+  margin: 0 0 4px;
+}
+
+.resolve-title {
+  font-weight: 600;
+}
+
+.compare {
+  border-collapse: collapse;
+  margin: 4px 0;
+}
+
+.compare th {
+  text-align: left;
+  font-weight: 600;
+  padding: 1px 12px 1px 0;
+  color: var(--muted);
+}
+
+.verdict {
+  font-weight: 600;
+}
+
+.locked {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--warn);
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.demo-toggle {
+  display: block;
+  margin-bottom: 8px;
+}

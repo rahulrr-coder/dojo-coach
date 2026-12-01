@@ -35,7 +35,15 @@ type Entry =
   | { kind: 'coach'; reply: CoachResponse; level: number; mode: Mode }
   | { kind: 'student'; text: string };
 
-export function Coach({ snapshot, memory }: { snapshot: DojoSnapshot; memory: ChallengeMemory | null }) {
+export function Coach({
+  snapshot,
+  memory,
+  locked = false,
+}: {
+  snapshot: DojoSnapshot;
+  memory: ChallengeMemory | null;
+  locked?: boolean;
+}) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState('');
@@ -101,7 +109,7 @@ export function Coach({ snapshot, memory }: { snapshot: DojoSnapshot; memory: Ch
         <button
           type="button"
           className="primary"
-          disabled={loading || !hasChallenge}
+          disabled={loading || locked || !hasChallenge}
           onClick={() => start({ endpoint: '/coach', mode: 'start', level: 1 })}
         >
           Get a hint
@@ -109,7 +117,7 @@ export function Coach({ snapshot, memory }: { snapshot: DojoSnapshot; memory: Ch
         <button
           type="button"
           className={failing ? 'primary danger' : ''}
-          disabled={loading || !hasChallenge || !result}
+          disabled={loading || locked || !hasChallenge || !result}
           title={result ? undefined : 'Run the tests on Dojo first'}
           onClick={() => start({ endpoint: '/diagnose', mode: 'debug', level: 1 })}
         >
@@ -117,7 +125,11 @@ export function Coach({ snapshot, memory }: { snapshot: DojoSnapshot; memory: Ch
         </button>
       </div>
 
-      {entries.length === 0 && !loading && !error && (
+      {locked && (
+        <p className="locked">Cold re-solve: try it on your own first. Run the tests when you're ready.</p>
+      )}
+
+      {entries.length === 0 && !loading && !error && !locked && (
         <div className="empty">
           <p className="empty-title">Stuck? Ask me.</p>
           <p className="muted">
@@ -146,7 +158,7 @@ export function Coach({ snapshot, memory }: { snapshot: DojoSnapshot; memory: Ch
         <div ref={endRef} />
       </div>
 
-      {thread && entries.length > 0 && (
+      {thread && entries.length > 0 && !locked && (
         <div className="followup">
           {atMaxLevel ? (
             <p className="try-yourself">That's all the help I'll give on this one. Try it yourself now, you've got this.</p>

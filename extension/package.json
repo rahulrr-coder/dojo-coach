@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build && vite build -c vite.content.config.ts --mode main",
+    "build": "tsc --noEmit && vite build && vite build -c vite.content.config.ts --mode main && vite build -c vite.content.config.ts --mode isolated",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -56,6 +56,32 @@ npm run build      # outputs extension/dist
 
 After changing code, run `npm run build` again, click the reload icon on the extension card, then reload the Dojo tab.
 
+## Deploy
+
+The backend runs anywhere that can run `uvicorn`. These steps use Render (free tier). The OpenAI key lives only in the host's environment variables: never commit it and never put it in the extension.
+
+1. Push the repo to GitHub, then in Render choose **New > Web Service** and connect `rahulrr-coder/dojo-coach`.
+2. Settings:
+   - **Root Directory:** `backend`
+   - **Runtime:** Python 3
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - **Health Check Path:** `/health`
+   - Environment variable `PYTHON_VERSION` = `3.11.9`
+   (`backend/render.yaml` has the same settings if you prefer a Blueprint.)
+3. Under **Environment**, add `OPENAI_API_KEY` and `OPENAI_MODEL`. Add `OPENAI_BASE_URL` only if the key is from an OpenAI-compatible provider other than OpenAI.
+4. Deploy, then open `https://<your-service>.onrender.com/health`. You should see `{"status":"ok",...}`.
+5. Build the extension against it, then reload it in `chrome://extensions`:
+
+```bash
+cd extension
+VITE_BACKEND_URL=https://<your-service>.onrender.com npm run build
+```
+
+The manifest already allows any `https://*.onrender.com` backend. If you host somewhere else, add that origin to `host_permissions` in `extension/public/manifest.json`.
+
+The free tier sleeps after a while with no traffic, and the first request then takes up to a minute. Open `/health` a minute before any demo. Logs (latency and status per request, never student code) are in the Render dashboard under **Logs**.
+
 ## Team
 
 Team Fable

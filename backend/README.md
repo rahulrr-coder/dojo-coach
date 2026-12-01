@@ -14,7 +14,7 @@ uvicorn app.main:app --reload --port 8000
 
 Check it: open http://localhost:8000/health. Interactive API docs: http://localhost:8000/docs.
 
-To deploy, run `uvicorn app.main:app --host 0.0.0.0 --port $PORT` and set the same environment variables on the host.
+To deploy, see the "Deploy" section in the root `README.md` (start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, plus the same environment variables on the host).
 
 ## Endpoints
 

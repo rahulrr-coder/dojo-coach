@@ -9,7 +9,8 @@
   ],
   "host_permissions": [
     "https://kalvium.community/*",
-    "http://localhost:8000/*"
+    "http://localhost:8000/*",
+    "https://*.onrender.com/*"
   ],
   "background": {
     "service_worker": "background.js",

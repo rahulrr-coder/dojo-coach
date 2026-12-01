@@ -14,7 +14,7 @@ A browser extension (plus a small backend) that coaches Kalvium students on Dojo
 3. **Student data stays local.** Code and attempt history live in the extension's local storage. The backend stores nothing.
 4. **No API keys in the extension.** All model calls go through the backend.
 5. **Don't read Dojo hints the student hasn't opened.** Only use hints already revealed.
-6. **Python only** for the MVP.
+6. **All four Dojo languages:** Python, C++, Java and JavaScript (Node.js). The no-code guard must block code in every one of them.
 
 ## MVP scope (must have)
 1. **Challenge reading:** title, statement, I/O format, constraints (including banned operations), examples, language, current code from Monaco, latest test result (passed/total, visible input/expected/actual, error text). Detect challenge changes even when the URL doesn't change.
@@ -25,7 +25,7 @@ A browser extension (plus a small backend) that coaches Kalvium students on Dojo
 6. **SolveX deliverables:** deployed backend with `/health`, latency and error logging, pytest tests (guard and response format), README, backup demo video.
 
 ## Out of scope (do not build)
-Dashboards, mentor views, accounts, a cloud database, leaderboards, points, streaks, BYOK, other languages or sites, RAG or vector DBs, fine-tuning, a Web Store release. If one of these seems needed, ask first.
+Dashboards, mentor views, accounts, a cloud database, leaderboards, points, streaks, BYOK, coding sites other than Dojo, RAG or vector DBs, fine-tuning, a Web Store release. If one of these seems needed, ask first.
 
 ## API contract (extension ↔ backend)
 Request:
@@ -44,6 +44,8 @@ Response:
 ```json
 {"category": "", "evidence": "observed | likely", "message": "", "question": "", "level": 1}
 ```
+`challenge.language` is one of `python`, `cpp`, `java`, `javascript` (the backend also accepts aliases like `C++` or `nodejs` and normalises them; anything else is a 422). Response `category` can also be `approach` in start mode.
+
 Change this contract only when both teammates agree, and update this file in the same commit.
 
 ## Tech stack (decided 1 Dec 2026)
@@ -84,3 +86,4 @@ Add one dated line per session for decisions or changes in direction (newest las
 - 2026-12-01: Extension Milestone 1 on `feat/extension-dojo-reader` (page reader, no AI). Content scripts match `kalvium.community/*` and act only on `/dojo` paths, because in-app navigation to Dojo doesn't reload the page and a `/dojo/*` match would miss it. Monaco is read by a 500 ms poll. Title/statement selectors are unverified heuristics in `extension/src/content/isolated.ts`.
 - 2026-12-01: Backend skeleton on `feat/backend-skeleton`: /health, /coach, /diagnose, no-code guard with one retry then a safe fallback, latency logging, 23 pytest tests (model mocked). Start mode uses category `approach`.
 - 2026-12-01: Extension coaching on `feat/extension-coaching`: content scripts and the Monaco poller act only on `/dojo/workout` paths (belt test untouched); side panel calls `POST /coach` / `POST /diagnose` at `BACKEND_URL` (`extension/src/shared/config.ts`, now `http://localhost:8000`); `buildRequest` puts input/output format into `statement` and a `Traceback` output into `error_text`. `opened_hints` and `history_summary` are still sent empty.
+- 2026-12-01: Multi-language support on `feat/multi-language` (all 4 Dojo languages). Extension: language comes from Monaco's `getLanguageId()`, then the workout URL (`/dojo/workout/<lang>`), else `python` (`extension/src/shared/language.ts`); error output in any language (traceback, Java exception, compiler error, JS error) goes to `error_text`. Backend: `language` validated and normalised, prompt names the language and its pitfalls, guard blocks C++/Java/JS code too (58 tests). The URL segments for non-Python workouts are not verified on live Dojo yet.

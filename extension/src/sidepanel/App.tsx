@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import type { DojoSnapshot, PanelMessage } from '../shared/messages';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import type { DebugDump, DojoSnapshot, PanelMessage } from '../shared/messages';
 import './styles.css';
 
 const STATEMENT_PREVIEW_LINES = 6;
@@ -65,7 +65,40 @@ export function App() {
         </p>
       )}
       {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} />}
+      <DebugDumpButton tabId={activeTabId} />
     </main>
+  );
+}
+
+// TODO: remove before demo. Logs the left pane and test-result HTML so the
+// text-based readers can be adjusted if Dojo's structure differs.
+function DebugDumpButton({ tabId }: { tabId: MutableRefObject<number | null> }) {
+  const [note, setNote] = useState('');
+
+  async function dump() {
+    if (tabId.current === null) return setNote('No active tab');
+    try {
+      const res = (await chrome.tabs.sendMessage(tabId.current, {
+        type: 'DOJO_DEBUG_DUMP',
+      } satisfies PanelMessage)) as DebugDump;
+      console.log('[dojo-coach] left pane outerHTML:\n', res.leftPaneHtml);
+      console.log('[dojo-coach] test result outerHTML:\n', res.testResultHtml);
+      setNote(
+        `Dumped left pane: ${res.leftPaneHtml?.length ?? 0} chars, test result: ` +
+          `${res.testResultHtml?.length ?? 0} chars. See the Dojo tab's DevTools console.`,
+      );
+    } catch {
+      setNote('Could not reach the Dojo tab. Reload it and try again.');
+    }
+  }
+
+  return (
+    <div className="debug">
+      <button type="button" onClick={dump}>
+        Debug: dump left pane
+      </button>
+      {note && <p className="muted small">{note}</p>}
+    </div>
   );
 }
 

@@ -90,7 +90,7 @@ export function buildRequest(
       constraints: cap(c?.constraints ?? '', MAX_TEXT),
       examples: cap(c?.examples ?? '', MAX_TEXT),
       language: snapshot.language ?? 'python',
-      opened_hints: [], // TODO: read only the Dojo hints the student has already opened
+      opened_hints: (snapshot.openedHints ?? []).slice(0, 3),
     },
     code: cap(snapshot.code ?? '', MAX_CODE),
     test_run: {

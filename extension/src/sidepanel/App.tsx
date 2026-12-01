@@ -235,6 +235,10 @@ function DeveloperInfo({ snapshot }: { snapshot: DojoSnapshot }) {
         Challenge ID {snapshot.challenge?.id ?? 'none'} · Updated{' '}
         {new Date(snapshot.updatedAt).toLocaleTimeString()}
       </p>
+      <h3>Opened Dojo hints ({snapshot.openedHints?.length ?? 0})</h3>
+      {(snapshot.openedHints ?? []).map((h, i) => (
+        <pre key={i}>{h}</pre>
+      ))}
       <h3>Your code</h3>
       {snapshot.code === null ? <p className="muted">Waiting for the editor…</p> : <pre>{snapshot.code || ' '}</pre>}
     </div>

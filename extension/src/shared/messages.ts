@@ -50,6 +50,7 @@ export interface DojoSnapshot {
   code: string | null; // null until Monaco has loaded
   language: Language; // from Monaco, else the workout URL, else 'python'
   testResult: TestResult | null; // null until the student runs the tests
+  openedHints: string[]; // Dojo hints the student has already opened (never clicks "View Hint")
   updatedAt: number;
 }
 

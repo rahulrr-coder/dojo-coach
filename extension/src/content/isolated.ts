@@ -20,7 +20,15 @@ import {
 import { BUILD_ID } from '../shared/build';
 import { isWorkoutPath } from '../shared/paths';
 import { languageFromPath, normalizeLanguage } from '../shared/language';
-import { extractStatement, firstSentence, hashText, parseTestCase, splitSections } from './parse';
+import {
+  extractStatement,
+  firstSentence,
+  hashText,
+  looksLikeHintsView,
+  parseOpenedHints,
+  parseTestCase,
+  splitSections,
+} from './parse';
 
 const EDITOR_SELECTOR = '.monaco-editor';
 const LABEL_RE = /^Challenge #\d+/;
@@ -105,13 +113,19 @@ function findLeftPane(label: Element): Element {
   return pane;
 }
 
+let lastChallenge: Challenge | null = null;
+
 function readChallenge(): Challenge | null {
   const label = findLabel();
   if (!label) return null;
   const pane = findLeftPane(label.el);
-  const statement = extractStatement(innerText(pane), label.text).slice(0, MAX_STATEMENT_CHARS);
+  const paneText = innerText(pane);
+  // If the Hints tab replaces the description, keep the challenge we already read
+  // instead of treating the hint text as a new challenge.
+  if (lastChallenge && lastChallenge.label === label.text && looksLikeHintsView(paneText)) return lastChallenge;
+  const statement = extractStatement(paneText, label.text).slice(0, MAX_STATEMENT_CHARS);
   const sections = splitSections(statement);
-  return {
+  lastChallenge = {
     id: hashText(statement),
     label: label.text,
     title: `${label.text}: ${firstSentence(sections.description)}`,
@@ -121,6 +135,44 @@ function readChallenge(): Challenge | null {
     constraints: sections.constraints,
     examples: sections.examples,
   };
+  return lastChallenge;
+}
+
+// ---- Opened hints ----------------------------------------------------------
+// Reads only hint text that is already visible. It never clicks "View Hint" or
+// any other button. The Hints tab may not be rendered while another tab is
+// selected, so the hints seen are remembered per challenge.
+const hintSlots = new Map<string, string[]>(); // challenge id -> hint text by slot (Hint 1..3)
+
+function findHintsRegion(): string | null {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (!parent || !(node.nodeValue ?? '').includes('Hint')) continue;
+    if (insideEditor(parent) || !isVisible(parent)) continue;
+    if (!/^Hint\s*1\b/i.test(parent.textContent?.trim() ?? '')) continue;
+    // Smallest ancestor that holds all three hint headings, without reaching the editor.
+    let region: Element = parent;
+    for (let el: Element | null = parent, i = 0; el && el !== document.body && i < 8; el = el.parentElement, i++) {
+      if (el.querySelector(EDITOR_SELECTOR)) break;
+      region = el;
+      const text = innerText(el);
+      if (/Hint\s*2\b/i.test(text) && /Hint\s*3\b/i.test(text)) break;
+    }
+    return innerText(region);
+  }
+  return null;
+}
+
+function readOpenedHints(challengeId: string): string[] {
+  if (!challengeId) return [];
+  const slots = hintSlots.get(challengeId) ?? [];
+  const region = findHintsRegion();
+  if (region) {
+    for (const { n, text } of parseOpenedHints(region)) slots[n - 1] = text;
+    hintSlots.set(challengeId, slots);
+  }
+  return slots.filter(Boolean);
 }
 
 // ---- Test result -----------------------------------------------------------
@@ -167,6 +219,7 @@ function buildSnapshot(): DojoSnapshot {
     // Monaco's language id first, then the workout URL (/dojo/workout/java), else Python.
     language: normalizeLanguage(monacoLanguage) ?? languageFromPath(location.pathname) ?? 'python',
     testResult: readTestResult(),
+    openedHints: readOpenedHints(challenge?.id ?? ''),
     updatedAt: Date.now(),
   };
 }

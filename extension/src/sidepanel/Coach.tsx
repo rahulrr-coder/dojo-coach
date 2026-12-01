@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DojoSnapshot } from '../shared/messages';
 import {
   buildRequest,
@@ -18,40 +18,51 @@ const CATEGORY_LABELS: Record<Category, string> = {
   logic: 'Logic',
   edge_case: 'Edge case',
   efficiency: 'Efficiency',
-  constraint_violation: 'Constraint violation',
+  constraint_violation: 'Constraint broken',
   unknown: 'Need more evidence',
 };
 
-// The conversation so far: which request we're in and at what level.
+// Which request we're in and at what level.
 interface Thread {
   endpoint: Endpoint;
   mode: Mode;
   level: number;
 }
 
+// One entry in the conversation shown to the student.
+type Entry =
+  | { kind: 'coach'; reply: CoachResponse; level: number; mode: Mode }
+  | { kind: 'student'; text: string };
+
 export function Coach({ snapshot }: { snapshot: DojoSnapshot }) {
   const [thread, setThread] = useState<Thread | null>(null);
-  const [reply, setReply] = useState<CoachResponse | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const endRef = useRef<HTMLDivElement>(null);
 
   // A new challenge starts a new conversation.
   useEffect(() => {
     setThread(null);
-    setReply(null);
+    setEntries([]);
     setDraft('');
     setError('');
   }, [snapshot.challengeKey]);
 
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [entries.length, loading]);
+
   async function ask(next: Thread, studentReply = '') {
     setLoading(true);
     setError('');
+    if (studentReply) setEntries((e) => [...e, { kind: 'student', text: studentReply.trim() }]);
     try {
       // Uses the latest snapshot, so the coach sees the current code and test result.
       const res = await callCoach(next.endpoint, buildRequest(snapshot, next.mode, next.level, studentReply));
       setThread(next);
-      setReply(res);
+      setEntries((e) => [...e, { kind: 'coach', reply: res, level: next.level, mode: next.mode }]);
       if (studentReply) setDraft('');
     } catch (err) {
       setError(err instanceof CoachError ? err.message : `Unexpected error: ${String(err)}`);
@@ -60,51 +71,80 @@ export function Coach({ snapshot }: { snapshot: DojoSnapshot }) {
     }
   }
 
+  function start(next: Thread) {
+    setEntries([]);
+    void ask(next);
+  }
+
   const hasChallenge = !!snapshot.challenge;
-  const hasTestResult = !!snapshot.testResult;
+  const result = snapshot.testResult;
+  const failing = !!result && result.passed < result.total;
   const atMaxLevel = !!thread && thread.level >= MAX_LEVEL;
 
   return (
     <section className="coach">
-      <h2>Coach</h2>
       <div className="actions">
         <button
           type="button"
+          className="primary"
           disabled={loading || !hasChallenge}
-          onClick={() => ask({ endpoint: '/coach', mode: 'start', level: 1 })}
+          onClick={() => start({ endpoint: '/coach', mode: 'start', level: 1 })}
         >
           Get a hint
         </button>
         <button
           type="button"
-          disabled={loading || !hasChallenge || !hasTestResult}
-          title={hasTestResult ? undefined : 'Run the tests first'}
-          onClick={() => ask({ endpoint: '/diagnose', mode: 'debug', level: 1 })}
+          className={failing ? 'primary danger' : ''}
+          disabled={loading || !hasChallenge || !result}
+          title={result ? undefined : 'Run the tests on Dojo first'}
+          onClick={() => start({ endpoint: '/diagnose', mode: 'debug', level: 1 })}
         >
           Why did it fail?
         </button>
       </div>
-      {!hasTestResult && <p className="muted small">Run the tests on Dojo to enable "Why did it fail?".</p>}
 
-      {loading && (
-        <p className="loading">
-          <span className="spinner" aria-hidden="true" /> Thinking…
-        </p>
+      {entries.length === 0 && !loading && !error && (
+        <div className="empty">
+          <p className="empty-title">Stuck? Ask me.</p>
+          <p className="muted">
+            I'll point you in the right direction, one step at a time. I'll never write the code for you.
+          </p>
+          {!result && <p className="muted small">Run the tests on Dojo to unlock "Why did it fail?".</p>}
+        </div>
       )}
-      {error && <p className="error">{error}</p>}
 
-      {reply && thread && (
-        <>
-          <ReplyCard reply={reply} level={thread.level} />
-          <div className="actions">
+      <div className="thread">
+        {entries.map((entry, i) =>
+          entry.kind === 'coach' ? (
+            <ReplyCard key={i} reply={entry.reply} level={entry.level} mode={entry.mode} />
+          ) : (
+            <p key={i} className="bubble">
+              {entry.text}
+            </p>
+          ),
+        )}
+        {loading && (
+          <p className="loading">
+            <span className="spinner" aria-hidden="true" /> Thinking…
+          </p>
+        )}
+        {error && <p className="error">{error}</p>}
+        <div ref={endRef} />
+      </div>
+
+      {thread && entries.length > 0 && (
+        <div className="followup">
+          {atMaxLevel ? (
+            <p className="try-yourself">That's all the help I'll give on this one. Try it yourself now, you've got this.</p>
+          ) : (
             <button
               type="button"
-              disabled={loading || atMaxLevel}
-              onClick={() => ask({ ...thread, level: thread.level + 1 })}
+              disabled={loading}
+              onClick={() => void ask({ ...thread, level: thread.level + 1 })}
             >
-              {atMaxLevel ? 'No more hint levels' : `Next hint (level ${thread.level + 1})`}
+              Next hint
             </button>
-          </div>
+          )}
           <form
             className="reply-form"
             onSubmit={(e) => {
@@ -115,34 +155,51 @@ export function Coach({ snapshot }: { snapshot: DojoSnapshot }) {
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  if (draft.trim() && !loading) void ask(thread, draft);
+                }
+              }}
               placeholder="Answer the question or say what you're thinking…"
-              rows={3}
+              rows={2}
               maxLength={2000}
               disabled={loading}
             />
-            <button type="submit" disabled={loading || !draft.trim()}>
+            <button type="submit" className="primary" disabled={loading || !draft.trim()}>
               Send
             </button>
           </form>
-        </>
+        </div>
       )}
     </section>
   );
 }
 
-function ReplyCard({ reply, level }: { reply: CoachResponse; level: number }) {
+function LevelDots({ level }: { level: number }) {
+  return (
+    <span className="dots" aria-label={`Hint level ${level} of ${MAX_LEVEL}`} title={`Level ${level} of ${MAX_LEVEL}`}>
+      {Array.from({ length: MAX_LEVEL }, (_, i) => (
+        <span key={i} className={i < level ? 'dot on' : 'dot'} />
+      ))}
+    </span>
+  );
+}
+
+function ReplyCard({ reply, level, mode }: { reply: CoachResponse; level: number; mode: Mode }) {
   const label = CATEGORY_LABELS[reply.category] ?? reply.category;
   const observed = reply.evidence === 'observed';
   return (
-    <div className="card">
+    <div className={`card ${mode === 'debug' ? 'card-debug' : 'card-hint'}`}>
       <div className="card-head">
         <span className="category">{label}</span>
-        <span className={observed ? 'evidence observed' : 'evidence likely'}>
+        <span
+          className={observed ? 'evidence observed' : 'evidence likely'}
+          title={observed ? 'Seen directly on the page' : 'An educated guess from your code'}
+        >
           {observed ? 'Observed' : 'Likely'}
         </span>
-        <span className="muted small level">
-          Level {level} of {MAX_LEVEL}
-        </span>
+        <LevelDots level={level} />
       </div>
       <p className="prewrap">{reply.message}</p>
       {reply.question && <p className="question">{reply.question}</p>}

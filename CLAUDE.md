@@ -73,6 +73,9 @@ Change this contract only when both teammates agree, and update this file in the
 - The Hints panel has Hint 1–3, unlocked in order, each behind a "View Hint" button.
 - Known Dojo issue: the empty-input test can crash inside Dojo's own starter code (`input()` on a missing line). Use it as a demo example and treat such errors as possibly not the student's fault.
 
+## Task list
+Remaining work is broken into tasks (U1, M1, R1, H1, D1, T1) in `docs/PLAN.md`, with files, steps and done-criteria for each. An agent given a task ID should read that section and follow "How an agent should work on a task".
+
 ## Working agreements
 - Keep the code simple. Choose the plainest approach that works by the deadline.
 - Every backend change keeps `pytest` passing.
@@ -87,3 +90,4 @@ Add one dated line per session for decisions or changes in direction (newest las
 - 2026-12-01: Backend skeleton on `feat/backend-skeleton`: /health, /coach, /diagnose, no-code guard with one retry then a safe fallback, latency logging, 23 pytest tests (model mocked). Start mode uses category `approach`.
 - 2026-12-01: Extension coaching on `feat/extension-coaching`: content scripts and the Monaco poller act only on `/dojo/workout` paths (belt test untouched); side panel calls `POST /coach` / `POST /diagnose` at `BACKEND_URL` (`extension/src/shared/config.ts`, now `http://localhost:8000`); `buildRequest` puts input/output format into `statement` and a `Traceback` output into `error_text`. `opened_hints` and `history_summary` are still sent empty.
 - 2026-12-01: Multi-language support on `feat/multi-language` (all 4 Dojo languages). Extension: language comes from Monaco's `getLanguageId()`, then the workout URL (`/dojo/workout/<lang>`), else `python` (`extension/src/shared/language.ts`); error output in any language (traceback, Java exception, compiler error, JS error) goes to `error_text`. Backend: `language` validated and normalised, prompt names the language and its pitfalls, guard blocks C++/Java/JS code too (58 tests). The URL segments for non-Python workouts are not verified on live Dojo yet.
+- 2026-12-01: Added `docs/PLAN.md` with the remaining tasks and the demo script. Coach thread UI parked as WIP on `feat/extension-ui` (task U1).

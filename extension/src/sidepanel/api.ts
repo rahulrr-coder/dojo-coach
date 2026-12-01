@@ -4,6 +4,7 @@
 import { BACKEND_URL } from '../shared/config';
 import type { DojoSnapshot } from '../shared/messages';
 import { looksLikeError, type Language } from '../shared/language';
+import { isStage, type Stage } from '../shared/umpire';
 
 export type Mode = 'start' | 'debug';
 export type Endpoint = '/coach' | '/diagnose';
@@ -50,6 +51,7 @@ export interface CoachResponse {
   message: string;
   question: string;
   level: number;
+  stage?: Stage; // the UMPIRE step this hint teaches
 }
 
 // Backend field limits (backend/app/schemas.py); longer values would get a 422.
@@ -142,7 +144,7 @@ export async function callCoach(endpoint: Endpoint, body: CoachRequest): Promise
   if (!data || typeof data.message !== 'string' || typeof data.question !== 'string') {
     throw new CoachError('The backend sent a reply in an unexpected format.');
   }
-  return data as CoachResponse;
+  return { ...(data as CoachResponse), stage: isStage(data.stage) ? data.stage : undefined };
 }
 
 // FastAPI errors look like {"detail": "text"} or, for 422, {"detail": [{"msg": ..., "loc": [...]}]}.

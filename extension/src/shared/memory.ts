@@ -3,6 +3,7 @@
 // browser, inside the coaching request. Keep it small: capped lists.
 
 import type { DojoSnapshot } from './messages';
+import type { Stage } from './umpire';
 
 export type HintMode = 'start' | 'debug';
 
@@ -19,6 +20,7 @@ export interface HintRecord {
   mode: HintMode;
   level: number;
   category: string;
+  stage?: Stage; // UMPIRE step (absent in hints saved before UMPIRE existed)
   message: string;
 }
 
@@ -122,8 +124,11 @@ export function buildHistorySummary(m: ChallengeMemory | null): string {
   let hints = m.hints.slice(-6);
   const render = () => {
     const given = hints.map((h) => {
-      const kind = h.mode === 'start' ? 'approach' : `debug ${h.category}`;
-      return `L${h.level} ${kind} "${clip(h.message, 80)}"`;
+      // "L1 match: ..." for a hint with a stage; debug hints also name the failure category.
+      const kind = h.stage
+        ? h.mode === 'debug' ? `${h.stage} (${h.category})` : h.stage
+        : h.mode === 'start' ? 'approach' : `debug ${h.category}`;
+      return `L${h.level} ${kind}: "${clip(h.message, 80)}"`;
     });
     return [trail ? `${trail}.` : '', given.length ? `Hints already given: ${given.join('; ')}.` : '', reply]
       .filter(Boolean)

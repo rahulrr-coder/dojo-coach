@@ -56,8 +56,8 @@ describe('buildHistorySummary', () => {
     m = withReply(m, "I'll try every number");
     const s = buildHistorySummary(m);
     expect(s).toContain('Attempts: 1/15 → 12/15');
-    expect(s).toContain('L1 approach "notice how squares grow"');
-    expect(s).toContain('L2 debug edge_case "same element used twice"');
+    expect(s).toContain('L1 approach: "notice how squares grow"');
+    expect(s).toContain('L2 debug edge_case: "same element used twice"');
     expect(s).toContain(`Student said: "I'll try every number"`);
   });
   it('stays within 800 characters', () => {
@@ -68,6 +68,17 @@ describe('buildHistorySummary', () => {
     }
     m = withReply(m, 'y'.repeat(2000));
     expect(buildHistorySummary(m).length).toBeLessThanOrEqual(800);
+  });
+});
+
+describe('stage in the summary', () => {
+  it('writes "L1 match: ..." and keeps the failure category on debug hints', () => {
+    let m = withHint(base(), { mode: 'start', level: 1, category: 'approach', stage: 'match', message: 'notice squares grow' });
+    m = withHint(m, { mode: 'debug', level: 2, category: 'logic', stage: 'review', message: 'trace input 8' });
+    const s = buildHistorySummary(m);
+    expect(s).toContain('L1 match: "notice squares grow"');
+    expect(s).toContain('L2 review (logic): "trace input 8"');
+    expect(m.hints[0].stage).toBe('match');
   });
 });
 

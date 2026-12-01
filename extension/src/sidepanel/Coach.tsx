@@ -10,6 +10,7 @@ import {
   type Endpoint,
   type Mode,
 } from './api';
+import { STAGES, stageChipText, stageInfo, type Stage } from '../shared/umpire';
 import { attemptTrail, buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
 
 const CATEGORY_LABELS: Record<Category, string> = {
@@ -77,7 +78,13 @@ export function Coach({
       );
       const ref = refOf(snapshot);
       if (ref) {
-        void recordHint(ref, { mode: next.mode, level: next.level, category: res.category, message: res.message });
+        void recordHint(ref, {
+          mode: next.mode,
+          level: next.level,
+          category: res.category,
+          stage: res.stage,
+          message: res.message,
+        });
         if (studentReply.trim()) void recordReply(ref, studentReply.trim());
       }
       setThread(next);
@@ -101,10 +108,13 @@ export function Coach({
   const atMaxLevel = !!thread && thread.level >= MAX_LEVEL;
 
   const trail = attemptTrail(memory);
+  const lastCoach = [...entries].reverse().find((e) => e.kind === 'coach');
+  const currentStage = lastCoach?.kind === 'coach' ? lastCoach.reply.stage : undefined;
 
   return (
     <section className="coach">
       {trail && <p className="trail">{trail}</p>}
+      {currentStage && <StageStrip current={currentStage} />}
       <div className="actions">
         <button
           type="button"
@@ -202,6 +212,19 @@ export function Coach({
   );
 }
 
+// U M P I R E: the current step is highlighted.
+function StageStrip({ current }: { current: Stage }) {
+  return (
+    <div className="umpire" aria-label="UMPIRE steps">
+      {STAGES.map((s) => (
+        <span key={s.key} className={s.key === current ? 'step on' : 'step'} title={`${s.label}: ${s.tip}`}>
+          {s.letter}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function LevelDots({ level }: { level: number }) {
   return (
     <span className="dots" aria-label={`Hint level ${level} of ${MAX_LEVEL}`} title={`Level ${level} of ${MAX_LEVEL}`}>
@@ -217,6 +240,11 @@ function ReplyCard({ reply, level, mode }: { reply: CoachResponse; level: number
   const observed = reply.evidence === 'observed';
   return (
     <div className={`card ${mode === 'debug' ? 'card-debug' : 'card-hint'}`}>
+      {reply.stage && (
+        <p className="stage-chip" title={stageInfo(reply.stage).tip}>
+          {stageChipText(reply.stage)}
+        </p>
+      )}
       <div className="card-head">
         <span className="category">{label}</span>
         <span

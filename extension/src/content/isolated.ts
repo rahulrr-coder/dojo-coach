@@ -18,6 +18,7 @@ import {
   type TestResult,
 } from '../shared/messages';
 import { BUILD_ID } from '../shared/build';
+import { isWorkoutPath } from '../shared/paths';
 import { extractStatement, firstSentence, hashText, parseTestCase, splitSections } from './parse';
 
 const EDITOR_SELECTOR = '.monaco-editor';
@@ -33,8 +34,9 @@ let lastSentJson = '';
 let timer: number | undefined;
 
 // ---- DOM helpers -----------------------------------------------------------
-function isDojoPage(): boolean {
-  return location.pathname.startsWith('/dojo');
+// Only coding workouts. Other Dojo pages (the belt test in particular) are left alone.
+function isWorkoutPage(): boolean {
+  return isWorkoutPath(location.pathname);
 }
 
 function insideEditor(node: Node | null): boolean {
@@ -191,7 +193,10 @@ function extensionAlive(): boolean {
 }
 
 function sendSnapshot(): void {
-  if (!isDojoPage()) return;
+  if (!isWorkoutPage()) {
+    lastSentJson = ''; // so returning to a workout sends a fresh snapshot
+    return;
+  }
   if (!extensionAlive()) {
     observer.disconnect();
     return;
@@ -224,7 +229,7 @@ function requestCode(): void {
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window) return;
   const data = event.data as { source?: string; type?: string; code?: unknown } | null;
-  if (data?.source !== MAIN_SOURCE || data.type !== 'CODE') return;
+  if (data?.source !== MAIN_SOURCE || data.type !== 'CODE' || !isWorkoutPage()) return;
   code = typeof data.code === 'string' ? data.code : null;
   scheduleSend();
 });
@@ -232,6 +237,7 @@ window.addEventListener('message', (event: MessageEvent) => {
 // Editor typing churns the DOM constantly; code changes arrive via postMessage
 // instead, so mutations that are only inside the editor are ignored.
 const observer = new MutationObserver((mutations) => {
+  if (!isWorkoutPage()) return;
   if (mutations.every((m) => insideEditor(m.target))) return;
   scheduleSend();
 });
@@ -239,9 +245,9 @@ observer.observe(document.body, { childList: true, subtree: true, characterData:
 
 chrome.runtime.onMessage.addListener((msg: PanelMessage, _sender, sendResponse) => {
   if (msg?.type === 'DOJO_GET_SNAPSHOT') {
-    sendResponse(isDojoPage() ? buildSnapshot() : null);
+    sendResponse(isWorkoutPage() ? buildSnapshot() : null);
   } else if (msg?.type === 'DOJO_DEBUG_DUMP') {
-    sendResponse(debugDump());
+    sendResponse(isWorkoutPage() ? debugDump() : { leftPaneHtml: null, testResultHtml: null });
   }
 });
 

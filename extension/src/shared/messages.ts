@@ -62,4 +62,4 @@ export interface DebugDump {
 export type PanelMessage =
   | { type: 'DOJO_SNAPSHOT'; snapshot: DojoSnapshot }
   | { type: 'DOJO_GET_SNAPSHOT' }
-  | { type: 'DOJO_DEBUG_DUMP' }; // TODO: remove before demo
+  | { type: 'DOJO_DEBUG_DUMP' }; // Developer-only (VITE_SHOW_DEBUG=true); the message is ignored otherwise.

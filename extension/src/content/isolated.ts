@@ -224,7 +224,7 @@ function buildSnapshot(): DojoSnapshot {
   };
 }
 
-// ---- Debug dump (TODO: remove before demo) ---------------------------------
+// ---- Debug dump (developer-only, answers the panel's Developer button) ----
 function debugDump(): DebugDump {
   const label = findLabel();
   const leftPaneHtml = label ? findLeftPane(label.el).outerHTML : null;

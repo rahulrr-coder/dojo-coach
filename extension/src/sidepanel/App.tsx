@@ -147,7 +147,7 @@ function DemoToggle({ resolve }: { resolve: ResolveState }) {
   );
 }
 
-// TODO: remove before demo. Logs the left pane and test-result HTML so the
+// Developer-only (VITE_SHOW_DEBUG=true). Logs the left pane and test-result HTML so the
 // text-based readers can be adjusted if Dojo's structure differs.
 function DebugDumpButton({ tabId }: { tabId: MutableRefObject<number | null> }) {
   const [note, setNote] = useState('');

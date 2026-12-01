@@ -35,13 +35,29 @@ Hosted LLM
 
 Student code and history stay in the browser's local storage. The backend forwards requests to the model and filters replies, and stores nothing.
 
-## Status
+## Screenshot
 
-Building during SolveX, 30 Nov – 3 Dec 2026. Setup and run instructions will be added as the extension and backend come together.
+![Dojo Coach side panel on a failing run](docs/screenshot.png)
 
-## Run the extension (Milestone 1: page reader, no AI yet)
+*The side panel on a failing run: header with challenge, language and test chip, then the coach. (The coach replies in this picture are sample text.)*
 
-Needs Node 20+ and Chrome 116+.
+## Run it
+
+You need Node 20+, Python 3.11+ and Chrome 116+.
+
+### 1. Backend
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env    # then set OPENAI_API_KEY and OPENAI_MODEL
+uvicorn app.main:app --reload --port 8000
+```
+
+Check `http://localhost:8000/health`. To use a hosted backend instead, see **Deploy** below.
+
+### 2. Extension
 
 ```bash
 cd extension
@@ -49,12 +65,46 @@ npm install
 npm run build      # outputs extension/dist
 ```
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and pick the `extension/dist` folder.
-3. Open a challenge on `https://kalvium.community/dojo/...` (reload the tab if it was already open).
-4. Click the Dojo Coach toolbar icon (pin it from the puzzle-piece menu). The side panel shows the challenge title, the start of the statement, your live code and the latest test result.
+1. Use a Chrome profile that is **not** managed by Kalvium. Managed profiles block unpacked extensions.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `extension/dist`.
+3. Open a coding workout at `https://kalvium.community/dojo/workout/...` (reload the tab if it was already open).
+4. Click the Dojo Coach toolbar icon (pin it from the puzzle-piece menu) to open the side panel.
 
-After changing code, run `npm run build` again, click the reload icon on the extension card, then reload the Dojo tab.
+After changing code, run `npm run build` again, click the reload icon on the extension card, then reload the Dojo tab. The extension only runs on coding workouts, never on the belt test.
+
+Build options (environment variables for `npm run build`):
+
+| Variable | Effect |
+|---|---|
+| `VITE_BACKEND_URL` | Backend to call (default `http://localhost:8000`) |
+| `VITE_DEMO_MODE=true` | Cold re-solve comes back after 2 minutes instead of 48 hours |
+| `VITE_SHOW_DEBUG=true` | Shows a Developer section (debug dump, your code, demo-mode toggle) |
+
+## Features
+
+- **Challenge reading:** problem, constraints, examples, language, the code in the editor and the latest test result, including when Dojo switches challenge without changing the URL.
+- **3-level coaching:** nudge, approach, reasoning breakdown. The student can reply and the next hint adapts. The backend rejects any reply containing code (Python, C++, Java and JavaScript).
+- **Failure diagnosis:** syntax, runtime, logic, edge case, efficiency, constraint violation or unknown, each marked *observed* (seen on the page) or *likely* (a hypothesis).
+- **Attempt memory:** per challenge, kept locally. A short summary goes with each request so hints don't repeat.
+- **Dojo hints:** only hints the student has already opened are read. The extension never clicks "View Hint".
+- **Cold re-solve:** a challenge that needed level 2 or 3 help returns after 48 hours with the coach locked. A comparison card shows first time vs this time.
+
+## Privacy
+
+- Code, test results and attempt history live in `chrome.storage.local` in the student's browser.
+- Each coaching request sends the current challenge text, code, latest test result and a short history summary to the backend, which forwards it to the model. The backend stores nothing and does not log student code.
+- There are no API keys in the extension. All model calls go through the backend.
+
+## Tests
+
+```bash
+cd backend && pytest        # no-code guard, response format, language handling (model mocked)
+cd extension && npm test    # page parsing, language detection, request building, memory, cold re-solve
+```
+
+## Monitoring
+
+The backend logs the latency and status of every request (never student code) and `GET /health` reports request count, error count and average latency. Evidence from a demo run goes in `docs/monitoring/`.
 
 ## Deploy
 
@@ -84,4 +134,4 @@ The free tier sleeps after a while with no traffic, and the first request then t
 
 ## Team
 
-Team Fable
+Team Fable: Vishal (`extension/`) and Rahul (`backend/`).

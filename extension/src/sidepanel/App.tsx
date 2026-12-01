@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { BUILD_ID } from '../shared/build';
+import { Coach } from './Coach';
 import type { DebugDump, DojoSnapshot, PanelMessage } from '../shared/messages';
 import './styles.css';
 
@@ -73,7 +74,10 @@ export function App() {
         </p>
       )}
       {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} />}
-      <DebugDumpButton tabId={activeTabId} />
+      <details className="developer">
+        <summary>Developer</summary>
+        <DebugDumpButton tabId={activeTabId} />
+      </details>
     </main>
   );
 }
@@ -103,7 +107,7 @@ function DebugDumpButton({ tabId }: { tabId: MutableRefObject<number | null> }) 
   }
 
   return (
-    <div className="debug">
+    <div>
       <button type="button" onClick={dump}>
         Debug: dump left pane
       </button>
@@ -143,6 +147,8 @@ function SnapshotView({ snapshot }: { snapshot: DojoSnapshot }) {
           <p className="muted">No "Challenge #N" label found on the page</p>
         )}
       </section>
+
+      <Coach snapshot={snapshot} />
 
       <section>
         <h2>Test result</h2>

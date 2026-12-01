@@ -8,7 +8,8 @@
     "scripting"
   ],
   "host_permissions": [
-    "https://kalvium.community/*"
+    "https://kalvium.community/*",
+    "http://localhost:8000/*"
   ],
   "background": {
     "service_worker": "background.js",

@@ -1,6 +1,6 @@
-// Opens the side panel from the toolbar icon, and only enables it on Dojo pages.
+// Opens the side panel from the toolbar icon, and only enables it on Dojo coding workouts.
 
-const DOJO_URL = /^https:\/\/kalvium\.community\/dojo(\/|$|\?|#)/;
+import { isWorkoutUrl } from './shared/paths';
 
 chrome.sidePanel
   .setPanelBehavior({ openPanelOnActionClick: true })
@@ -8,7 +8,7 @@ chrome.sidePanel
 
 function updatePanelForTab(tabId: number, url: string | undefined): void {
   chrome.sidePanel
-    .setOptions({ tabId, path: 'sidepanel.html', enabled: !!url && DOJO_URL.test(url) })
+    .setOptions({ tabId, path: 'sidepanel.html', enabled: isWorkoutUrl(url) })
     .catch((err) => console.error('[dojo-coach] setOptions failed', err));
 }
 

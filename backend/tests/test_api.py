@@ -106,3 +106,17 @@ def test_missing_key_returns_503(monkeypatch):
     monkeypatch.setattr(llm, "complete", complete)
     r = client.post("/coach", json=REQUEST)
     assert r.status_code == 503
+
+
+def test_rejected_key_gives_clear_message(monkeypatch):
+    import httpx
+    import openai
+
+    def complete(messages):
+        resp = httpx.Response(401, request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions"))
+        raise openai.AuthenticationError("Incorrect API key provided", response=resp, body=None)
+
+    monkeypatch.setattr(llm, "complete", complete)
+    r = client.post("/coach", json=REQUEST)
+    assert r.status_code == 502
+    assert "rejected the API key" in r.json()["detail"]

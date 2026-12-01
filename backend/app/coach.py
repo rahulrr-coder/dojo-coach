@@ -6,13 +6,13 @@ import logging
 from pydantic import ValidationError
 
 from . import llm
-from .guard import find_code
-from .prompts import RETRY_NOTE, SYSTEM_PROMPT, build_user_prompt
+from .guard import find_code, find_level_leak
+from .prompts import LEVEL1_NOTE, RETRY_NOTE, SYSTEM_PROMPT, build_user_prompt
 from .schemas import CoachRequest, CoachResponse
 
 log = logging.getLogger("dojo_coach")
 
-MAX_ATTEMPTS = 2
+MAX_ATTEMPTS = 3
 
 
 def _fallback(req: CoachRequest) -> CoachResponse:
@@ -50,12 +50,14 @@ def coach(req: CoachRequest) -> CoachResponse:
             continue
 
         reason = find_code(reply.message) or find_code(reply.question)
-        if reason is None:
+        leak = None if reason else find_level_leak(req.level, reply.message, reply.question)
+        if reason is None and leak is None:
             return reply
-        log.warning("guard blocked reply (attempt %d): %s", attempt, reason)
+        log.warning("guard blocked reply (attempt %d): %s", attempt, reason or f"level 1 named '{leak}'")
+        note = RETRY_NOTE if reason else LEVEL1_NOTE.format(word=leak)
         messages += [
             {"role": "assistant", "content": raw},
-            {"role": "user", "content": RETRY_NOTE},
+            {"role": "user", "content": note},
         ]
 
     return _fallback(req)

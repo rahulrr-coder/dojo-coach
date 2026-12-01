@@ -32,3 +32,16 @@ def test_blocks_code(text):
 @pytest.mark.parametrize("text", ALLOWED)
 def test_allows_plain_coaching(text):
     assert find_code(text) is None
+
+
+from app.guard import find_level_leak
+
+
+def test_level1_blocks_technique_names():
+    assert find_level_leak(1, "Consider a search that repeatedly cuts the range in half.") == "half"
+    assert find_level_leak(1, "Try binary search.") == "binary search"
+
+
+def test_level1_allows_observations_and_higher_levels_may_name_it():
+    assert find_level_leak(1, "Notice what happens to a number's square as the number grows.") is None
+    assert find_level_leak(2, "Binary search fits because squares grow with the number.") is None

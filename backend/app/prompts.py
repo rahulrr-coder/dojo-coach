@@ -66,3 +66,8 @@ RETRY_NOTE = (
     "Your previous reply contained code, which is not allowed. "
     "Rewrite it in plain words with no code, no statements and no expressions."
 )
+
+LEVEL1_NOTE = (
+    "This is a level 1 nudge, but you named the technique ('{word}'). Rewrite it: point only at one "
+    "observation about the problem, without naming any algorithm, data structure or steps."
+)

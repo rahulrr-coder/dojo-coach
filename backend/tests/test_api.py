@@ -120,3 +120,12 @@ def test_rejected_key_gives_clear_message(monkeypatch):
     r = client.post("/coach", json=REQUEST)
     assert r.status_code == 502
     assert "rejected the API key" in r.json()["detail"]
+
+
+def test_level1_leak_is_retried(monkeypatch):
+    leaked = dict(GOOD, message="Consider a binary search over the answers.")
+    calls = fake_llm(monkeypatch, [json.dumps(leaked), json.dumps(GOOD)])
+    r = client.post("/coach", json=REQUEST)
+    assert r.status_code == 200
+    assert r.json()["message"] == GOOD["message"]
+    assert len(calls) == 2

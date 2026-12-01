@@ -43,3 +43,24 @@ def find_code(text: str) -> str | None:
 
 def is_safe(*texts: str) -> bool:
     return all(find_code(t) is None for t in texts)
+
+
+# Level 1 is a nudge: it must not name the technique. A leak only costs a retry.
+_LEVEL1_GIVEAWAYS = re.compile(
+    r"\b(binary search|bisect\w*|half|halves|halving|midpoint|middle element|two[- ]pointers?|"
+    r"sliding window|hash ?(map|set|table)|dictionary|prefix sums?|recursion|recursive|"
+    r"dynamic programming|memoi[sz]\w*|greedy|bfs|dfs|breadth[- ]first|depth[- ]first|"
+    r"heap|priority queue|stack|queue|sort the)\b",
+    re.IGNORECASE,
+)
+
+
+def find_level_leak(level: int, *texts: str) -> str | None:
+    """Return the giveaway word if a level-1 nudge names a technique, else None."""
+    if level != 1:
+        return None
+    for text in texts:
+        match = _LEVEL1_GIVEAWAYS.search(text or "")
+        if match:
+            return match.group(0)
+    return None

@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Mode = Literal["start", "debug"]
 Category = Literal[
@@ -16,6 +16,15 @@ Category = Literal[
     "approach",  # used for "start" mode, before any test has run
 ]
 Evidence = Literal["observed", "likely"]
+Language = Literal["python", "cpp", "java", "javascript"]
+
+LANGUAGE_ALIASES = {
+    "python": "python", "python3": "python", "py": "python",
+    "cpp": "cpp", "c++": "cpp", "cplusplus": "cpp",
+    "java": "java",
+    "javascript": "javascript", "js": "javascript", "node": "javascript", "nodejs": "javascript", "node.js": "javascript",
+}
+LANGUAGE_NAMES = {"python": "Python", "cpp": "C++", "java": "Java", "javascript": "JavaScript (Node.js)"}
 
 MAX_TEXT = 8000
 MAX_CODE = 12000
@@ -29,8 +38,18 @@ class Challenge(BaseModel):
     statement: str = Field("", max_length=MAX_TEXT)
     constraints: str = Field("", max_length=MAX_TEXT)
     examples: str = Field("", max_length=MAX_TEXT)
-    language: str = "python"
+    language: Language = "python"
     opened_hints: list[str] = Field(default_factory=list, max_length=3)
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def _normalise_language(cls, value):
+        if value is None or value == "":
+            return "python"
+        key = str(value).strip().lower()
+        if key not in LANGUAGE_ALIASES:
+            raise ValueError("language must be one of python, cpp, java, javascript")
+        return LANGUAGE_ALIASES[key]
 
 
 class TestRun(BaseModel):

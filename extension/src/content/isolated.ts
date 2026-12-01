@@ -70,11 +70,15 @@ function findLabel(): { el: Element; text: string } | null {
   const cachedMatch = cachedLabel?.isConnected ? cachedLabel.textContent?.trim().match(LABEL_RE) : null;
   if (cachedLabel && cachedMatch) return { el: cachedLabel, text: cachedMatch[0] };
 
-  const node = findText((t) => LABEL_RE.test(t.trim()));
-  if (!node?.parentElement) return null;
-  cachedLabel = node.parentElement;
+  // React renders `Challenge #{n}` as two text nodes ("Challenge #", "1"), so
+  // match on the parent element's whole text, not on a single text node.
+  const node = findText((t) => t.includes('Challenge #'));
+  const el = node?.parentElement;
+  const match = el?.textContent?.trim().match(LABEL_RE);
+  if (!el || !match) return null;
+  cachedLabel = el;
   cachedPane = null;
-  return { el: cachedLabel, text: node.nodeValue!.trim().match(LABEL_RE)![0] };
+  return { el, text: match[0] };
 }
 
 // The left pane is the highest ancestor of the label that doesn't also hold the

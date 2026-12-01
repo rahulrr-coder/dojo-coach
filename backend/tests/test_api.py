@@ -32,6 +32,7 @@ GOOD = {
     "message": "Squares grow as numbers grow, so you can rule out large ranges at once.",
     "question": "How could you use that to avoid checking every number?",
     "level": 1,
+    "stage": "match",
 }
 
 
@@ -56,8 +57,9 @@ def test_coach_returns_contract_shape(monkeypatch):
     fake_llm(monkeypatch, [json.dumps(GOOD)])
     r = client.post("/coach", json=REQUEST)
     assert r.status_code == 200
-    assert set(r.json()) == {"category", "evidence", "message", "question", "level"}
+    assert set(r.json()) == {"category", "evidence", "message", "question", "level", "stage"}
     assert r.json()["level"] == 1
+    assert r.json()["stage"] == "match"
 
 
 def test_guard_retries_then_accepts(monkeypatch):
@@ -147,3 +149,42 @@ def test_unknown_language_is_rejected():
     body = json.loads(json.dumps(REQUEST))
     body["challenge"]["language"] = "ruby"
     assert client.post("/coach", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("stage", ["understand", "match", "plan", "implement", "review", "evaluate"])
+def test_every_umpire_stage_is_accepted(monkeypatch, stage):
+    fake_llm(monkeypatch, [json.dumps(dict(GOOD, stage=stage))])
+    r = client.post("/coach", json=REQUEST)
+    assert r.status_code == 200
+    assert r.json()["stage"] == stage
+
+
+def test_invalid_stage_is_retried(monkeypatch):
+    calls = fake_llm(monkeypatch, [json.dumps(dict(GOOD, stage="brainstorm")), json.dumps(GOOD)])
+    r = client.post("/coach", json=REQUEST)
+    assert r.status_code == 200
+    assert r.json()["stage"] == "match"
+    assert len(calls) == 2
+
+
+def test_missing_stage_is_retried(monkeypatch):
+    no_stage = {k: v for k, v in GOOD.items() if k != "stage"}
+    calls = fake_llm(monkeypatch, [json.dumps(no_stage), json.dumps(GOOD)])
+    assert client.post("/coach", json=REQUEST).json()["stage"] == "match"
+    assert len(calls) == 2
+
+
+def test_invalid_stage_every_time_falls_back_to_understand(monkeypatch):
+    fake_llm(monkeypatch, [json.dumps(dict(GOOD, stage="brainstorm"))])
+    r = client.post("/coach", json=REQUEST)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["category"] == "unknown"
+    assert body["stage"] == "understand"
+
+
+def test_prompt_teaches_the_umpire_stages():
+    from app.prompts import SYSTEM_PROMPT
+
+    for word in ("understand", "match", "plan", "implement", "review", "evaluate", "UMPIRE", '"stage"'):
+        assert word in SYSTEM_PROMPT

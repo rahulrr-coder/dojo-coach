@@ -23,6 +23,7 @@ def _fallback(req: CoachRequest) -> CoachResponse:
         message="Let's slow down and think it through together.",
         question="In your own words, what is the first thing your code needs to figure out for this input?",
         level=req.level,
+        stage="understand",
     )
 
 

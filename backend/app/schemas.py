@@ -16,6 +16,8 @@ Category = Literal[
     "approach",  # used for "start" mode, before any test has run
 ]
 Evidence = Literal["observed", "likely"]
+# UMPIRE: Understand, Match a known pattern, Plan, Implement, Review, Evaluate.
+Stage = Literal["understand", "match", "plan", "implement", "review", "evaluate"]
 Language = Literal["python", "cpp", "java", "javascript"]
 
 LANGUAGE_ALIASES = {
@@ -81,3 +83,4 @@ class CoachResponse(BaseModel):
     message: str
     question: str
     level: int = Field(ge=1, le=3)
+    stage: Stage

@@ -42,9 +42,9 @@ Request:
 ```
 Response:
 ```json
-{"category": "", "evidence": "observed | likely", "message": "", "question": "", "level": 1}
+{"category": "", "evidence": "observed | likely", "message": "", "question": "", "level": 1, "stage": "understand | match | plan | implement | review | evaluate"}
 ```
-`challenge.language` is one of `python`, `cpp`, `java`, `javascript` (the backend also accepts aliases like `C++` or `nodejs` and normalises them; anything else is a 422). Response `category` can also be `approach` in start mode.
+`challenge.language` is one of `python`, `cpp`, `java`, `javascript` (the backend also accepts aliases like `C++` or `nodejs` and normalises them; anything else is a 422). Response `category` can also be `approach` in start mode. `stage` is the UMPIRE step the hint teaches (Understand, Match a known pattern, Plan, Implement, Review, Evaluate); the backend rejects and retries a reply without a valid `stage`, and the fallback reply uses `understand`.
 
 Change this contract only when both teammates agree, and update this file in the same commit.
 

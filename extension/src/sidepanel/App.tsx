@@ -2,9 +2,17 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { BUILD_ID } from '../shared/build';
 import { Coach } from './Coach';
 import type { DebugDump, DojoSnapshot, PanelMessage } from '../shared/messages';
+import type { Language } from '../shared/language';
 import './styles.css';
 
-const STATEMENT_PREVIEW_LINES = 6;
+const SHOW_DEBUG = import.meta.env.VITE_SHOW_DEBUG === 'true';
+
+const LANGUAGE_LABELS: Record<Language, string> = {
+  python: 'Python',
+  cpp: 'C++',
+  java: 'Java',
+  javascript: 'JavaScript',
+};
 
 type Status = 'loading' | 'ready' | 'not-connected';
 
@@ -56,9 +64,7 @@ export function App() {
 
   return (
     <main>
-      <header>
-        <h1>Dojo Coach</h1>
-      </header>
+      <Header snapshot={status === 'ready' ? snapshot : null} />
       {status === 'loading' && <p className="muted">Connecting to the Dojo tab…</p>}
       {status === 'not-connected' && (
         <p className="muted">
@@ -74,11 +80,50 @@ export function App() {
         </p>
       )}
       {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} />}
-      <details className="developer">
-        <summary>Developer</summary>
-        <DebugDumpButton tabId={activeTabId} />
-      </details>
+      {SHOW_DEBUG && (
+        <details className="developer">
+          <summary>Developer</summary>
+          <DebugDumpButton tabId={activeTabId} />
+          {status === 'ready' && snapshot && <DeveloperInfo snapshot={snapshot} />}
+        </details>
+      )}
     </main>
+  );
+}
+
+function Header({ snapshot }: { snapshot: DojoSnapshot | null }) {
+  const challenge = snapshot?.challenge ?? null;
+  // title is "Challenge #N: <first sentence>"; the label is shown separately.
+  const summary = challenge ? challenge.title.replace(challenge.label, '').replace(/^[\s:.-]+/, '') : '';
+  return (
+    <header className="header">
+      <div className="header-top">
+        <h1>Dojo Coach</h1>
+        {snapshot && <TestChip snapshot={snapshot} />}
+      </div>
+      {challenge && (
+        <div className="challenge-line">
+          <span className="challenge-label">{challenge.label}</span>
+          {summary && (
+            <span className="challenge-summary" title={summary}>
+              {summary}
+            </span>
+          )}
+          <span className="pill">{LANGUAGE_LABELS[snapshot!.language]}</span>
+        </div>
+      )}
+    </header>
+  );
+}
+
+function TestChip({ snapshot }: { snapshot: DojoSnapshot }) {
+  const result = snapshot.testResult;
+  if (!result) return <span className="chip chip-none">Not run</span>;
+  const allPassed = result.total > 0 && result.passed === result.total;
+  return (
+    <span className={allPassed ? 'chip chip-pass' : 'chip chip-fail'} title="Tests passed">
+      {result.passed}/{result.total}
+    </span>
   );
 }
 
@@ -118,22 +163,33 @@ function DebugDumpButton({ tabId }: { tabId: MutableRefObject<number | null> }) 
 
 function SnapshotView({ snapshot }: { snapshot: DojoSnapshot }) {
   const challenge = snapshot.challenge;
-  const preview = (challenge?.statement ?? '').split('\n').filter(Boolean).slice(0, STATEMENT_PREVIEW_LINES);
-  const result = snapshot.testResult;
-  const allPassed = result && result.total > 0 && result.passed === result.total;
-  const testCase = result?.selectedCase;
+  const testCase = snapshot.testResult?.selectedCase;
+  // A visible case whose output differs from the expected output.
+  const failingCase =
+    testCase && !testCase.hidden && testCase.output.trim() !== testCase.expectedOutput.trim()
+      ? testCase
+      : null;
 
   return (
     <>
-      <section>
-        <h2>Challenge</h2>
-        {challenge ? (
-          <>
-            <p className="title">{challenge.title}</p>
-            {preview.length > 0 ? (
-              preview.map((line, i) => <p key={i}>{line}</p>)
-            ) : (
-              <p className="muted">Statement not found</p>
+      <Coach snapshot={snapshot} />
+
+      {challenge && (
+        <details className="fold">
+          <summary>Problem details</summary>
+          <div className="fold-body">
+            {challenge.statement ? <p className="prewrap">{challenge.statement}</p> : <p className="muted">Statement not found</p>}
+            {challenge.inputFormat && (
+              <>
+                <h3>Input format</h3>
+                <p className="prewrap">{challenge.inputFormat}</p>
+              </>
+            )}
+            {challenge.outputFormat && (
+              <>
+                <h3>Output format</h3>
+                <p className="prewrap">{challenge.outputFormat}</p>
+              </>
             )}
             {challenge.constraints && (
               <>
@@ -141,50 +197,43 @@ function SnapshotView({ snapshot }: { snapshot: DojoSnapshot }) {
                 <p className="prewrap">{challenge.constraints}</p>
               </>
             )}
-            <p className="muted small">ID {challenge.id}</p>
-          </>
-        ) : (
-          <p className="muted">No "Challenge #N" label found on the page</p>
-        )}
-      </section>
-
-      <Coach snapshot={snapshot} />
-
-      <section>
-        <h2>Test result</h2>
-        {result ? (
-          <>
-            <p className={allPassed ? 'badge pass' : 'badge fail'}>
-              Passed {result.passed}/{result.total}
-            </p>
-            {testCase?.hidden && <p className="muted">Selected case: hidden test case</p>}
-            {testCase && !testCase.hidden && (
+            {challenge.examples && (
               <>
-                <h3>Input</h3>
-                <pre>{testCase.input || ' '}</pre>
-                <h3>Expected output</h3>
-                <pre>{testCase.expectedOutput || ' '}</pre>
-                <h3>Your output</h3>
-                <pre>{testCase.output || ' '}</pre>
+                <h3>Examples</h3>
+                <p className="prewrap">{challenge.examples}</p>
               </>
             )}
-            {!testCase && <p className="muted">Selected test case not found</p>}
-          </>
-        ) : (
-          <p className="muted">No test run yet</p>
-        )}
-      </section>
+          </div>
+        </details>
+      )}
 
-      <section>
-        <h2>Your code</h2>
-        {snapshot.code === null ? (
-          <p className="muted">Waiting for the editor…</p>
-        ) : (
-          <pre>{snapshot.code || ' '}</pre>
-        )}
-      </section>
-
-      <footer className="muted">Updated {new Date(snapshot.updatedAt).toLocaleTimeString()}</footer>
+      {failingCase && (
+        <details className="fold">
+          <summary>Failing case</summary>
+          <div className="fold-body">
+            <h3>Input</h3>
+            <pre>{failingCase.input || ' '}</pre>
+            <h3>Expected output</h3>
+            <pre>{failingCase.expectedOutput || ' '}</pre>
+            <h3>Your output</h3>
+            <pre>{failingCase.output || ' '}</pre>
+          </div>
+        </details>
+      )}
     </>
+  );
+}
+
+// Only rendered when VITE_SHOW_DEBUG=true.
+function DeveloperInfo({ snapshot }: { snapshot: DojoSnapshot }) {
+  return (
+    <div className="dev-info">
+      <p className="muted small">
+        Challenge ID {snapshot.challenge?.id ?? 'none'} · Updated{' '}
+        {new Date(snapshot.updatedAt).toLocaleTimeString()}
+      </p>
+      <h3>Your code</h3>
+      {snapshot.code === null ? <p className="muted">Waiting for the editor…</p> : <pre>{snapshot.code || ' '}</pre>}
+    </div>
   );
 }

@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Dojo Coach",
+  "version": "0.1.0",
+  "description": "Coaches Kalvium students on Dojo problems without giving them code.",
+  "permissions": ["sidePanel"],
+  "host_permissions": ["https://kalvium.community/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open Dojo Coach"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}

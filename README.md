@@ -39,6 +39,23 @@ Student code and history stay in the browser's local storage. The backend forwar
 
 Building during SolveX, 30 Nov – 3 Dec 2026. Setup and run instructions will be added as the extension and backend come together.
 
+## Run the extension (Milestone 1: page reader, no AI yet)
+
+Needs Node 20+ and Chrome 116+.
+
+```bash
+cd extension
+npm install
+npm run build      # outputs extension/dist
+```
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and pick the `extension/dist` folder.
+3. Open a challenge on `https://kalvium.community/dojo/...` (reload the tab if it was already open).
+4. Click the Dojo Coach toolbar icon (pin it from the puzzle-piece menu). The side panel shows the challenge title, the start of the statement, your live code and the latest test result.
+
+After changing code, run `npm run build` again, click the reload icon on the extension card, then reload the Dojo tab.
+
 ## Team
 
 Team Fable

@@ -1,0 +1,249 @@
+// Isolated-world content script. Reads the challenge and test result from the
+// Dojo DOM, receives the editor code from the MAIN-world script, and sends a
+// snapshot to the side panel whenever something changes. A MutationObserver
+// catches challenge and test-result changes even when the URL stays the same.
+//
+// Dojo's class names may be generated, so elements are located by their text.
+// It reads only what is visible on the page: no unopened hints, no hidden tests.
+
+import {
+  ISOLATED_SOURCE,
+  MAIN_SOURCE,
+  type Challenge,
+  type DebugDump,
+  type DojoSnapshot,
+  type IsolatedToMain,
+  type PanelMessage,
+  type TestCase,
+  type TestResult,
+} from '../shared/messages';
+import { BUILD_ID } from '../shared/build';
+import { extractStatement, firstSentence, hashText, parseTestCase, splitSections } from './parse';
+
+const EDITOR_SELECTOR = '.monaco-editor';
+const LABEL_RE = /^Challenge #\d+/;
+const TEST_RESULT_RE = /You have passed\s*(\d+)\s*\/\s*(\d+)\s*tests?/i;
+const HIDDEN_CASE_TEXT = 'This is a hidden test case';
+
+const DEBOUNCE_MS = 300;
+const MAX_STATEMENT_CHARS = 8000;
+
+let code: string | null = null;
+let lastSentJson = '';
+let timer: number | undefined;
+
+// ---- DOM helpers -----------------------------------------------------------
+function isDojoPage(): boolean {
+  return location.pathname.startsWith('/dojo');
+}
+
+function insideEditor(node: Node | null): boolean {
+  const el = node instanceof Element ? node : node?.parentElement;
+  return !!el?.closest(EDITOR_SELECTOR);
+}
+
+function isVisible(el: Element): boolean {
+  return el.getClientRects().length > 0;
+}
+
+function innerText(el: Element): string {
+  return (el as HTMLElement).innerText ?? '';
+}
+
+// First visible text node outside the editor that satisfies `test`.
+function findText(test: (text: string) => boolean): Text | null {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (!parent || !test(node.nodeValue ?? '')) continue;
+    if (insideEditor(parent) || !isVisible(parent)) continue;
+    return node as Text;
+  }
+  return null;
+}
+
+// ---- Challenge -------------------------------------------------------------
+// Cached because Dojo's timers mutate the DOM every second.
+let cachedLabel: Element | null = null;
+let cachedPane: Element | null = null;
+
+function findLabel(): { el: Element; text: string } | null {
+  const cachedMatch = cachedLabel?.isConnected ? cachedLabel.textContent?.trim().match(LABEL_RE) : null;
+  if (cachedLabel && cachedMatch) return { el: cachedLabel, text: cachedMatch[0] };
+
+  // React renders `Challenge #{n}` as two text nodes ("Challenge #", "1"), so
+  // match on the parent element's whole text, not on a single text node.
+  const node = findText((t) => t.includes('Challenge #'));
+  const el = node?.parentElement;
+  const match = el?.textContent?.trim().match(LABEL_RE);
+  if (!el || !match) return null;
+  cachedLabel = el;
+  cachedPane = null;
+  return { el, text: match[0] };
+}
+
+// The left pane is the highest ancestor of the label that doesn't also hold the
+// editor. If Monaco isn't on the page yet, stop once the problem text is included.
+function findLeftPane(label: Element): Element {
+  if (cachedPane?.isConnected && cachedPane.contains(label)) return cachedPane;
+  const editorPresent = !!document.querySelector(EDITOR_SELECTOR);
+  let pane: Element = label;
+  for (let el = label.parentElement; el && el !== document.body; el = el.parentElement) {
+    if (editorPresent) {
+      if (el.querySelector(EDITOR_SELECTOR)) break;
+      pane = el;
+    } else {
+      pane = el;
+      if (innerText(el).includes('Input Format')) break;
+    }
+  }
+  cachedPane = pane;
+  return pane;
+}
+
+function readChallenge(): Challenge | null {
+  const label = findLabel();
+  if (!label) return null;
+  const pane = findLeftPane(label.el);
+  const statement = extractStatement(innerText(pane), label.text).slice(0, MAX_STATEMENT_CHARS);
+  const sections = splitSections(statement);
+  return {
+    id: hashText(statement),
+    label: label.text,
+    title: `${label.text}: ${firstSentence(sections.description)}`,
+    statement: sections.description,
+    inputFormat: sections.inputFormat,
+    outputFormat: sections.outputFormat,
+    constraints: sections.constraints,
+    examples: sections.examples,
+  };
+}
+
+// ---- Test result -----------------------------------------------------------
+function hasLine(text: string, label: string): boolean {
+  return text.split('\n').some((line) => line.trim().replace(/:$/, '').toLowerCase() === label);
+}
+
+// The selected test-case tab is the only one visible.
+function readSelectedCase(): TestCase | null {
+  if (findText((t) => t.includes(HIDDEN_CASE_TEXT))) {
+    return { hidden: true, input: '', expectedOutput: '', output: '' };
+  }
+  const expected = findText((t) => t.trim().replace(/:$/, '').toLowerCase() === 'expected output');
+  for (let el = expected?.parentElement ?? null; el && el !== document.body; el = el.parentElement) {
+    const text = innerText(el);
+    if (hasLine(text, 'input') && hasLine(text, 'output')) {
+      return { hidden: false, ...parseTestCase(text) };
+    }
+  }
+  return null;
+}
+
+function readTestResult(): TestResult | null {
+  const match = document.body.textContent?.match(TEST_RESULT_RE);
+  // Dojo shows "You have passed 0/0 tests" while a run is in progress; skip it.
+  if (!match || Number(match[2]) === 0) return null;
+  return {
+    passed: Number(match[1]),
+    total: Number(match[2]),
+    text: match[0],
+    selectedCase: readSelectedCase(),
+  };
+}
+
+function buildSnapshot(): DojoSnapshot {
+  const challenge = readChallenge();
+  return {
+    build: BUILD_ID,
+    url: location.href,
+    // The URL doesn't change between challenges, so the statement hash is the key.
+    challengeKey: challenge?.id ?? '',
+    challenge,
+    code,
+    testResult: readTestResult(),
+    updatedAt: Date.now(),
+  };
+}
+
+// ---- Debug dump (TODO: remove before demo) ---------------------------------
+function debugDump(): DebugDump {
+  const label = findLabel();
+  const leftPaneHtml = label ? findLeftPane(label.el).outerHTML : null;
+
+  // Climb from the banner until the test-case panel is included (max 8 levels).
+  let testResultHtml: string | null = null;
+  const banner = findText((t) => TEST_RESULT_RE.test(t));
+  let el = banner?.parentElement ?? null;
+  for (let i = 0; el && el !== document.body && i < 8; i++, el = el.parentElement) {
+    const text = innerText(el);
+    testResultHtml = el.outerHTML;
+    if (/expected output/i.test(text) || text.includes(HIDDEN_CASE_TEXT)) break;
+  }
+
+  console.log('[dojo-coach] left pane outerHTML:\n', leftPaneHtml ?? '(Challenge #N label not found)');
+  console.log('[dojo-coach] test result outerHTML:\n', testResultHtml ?? '("You have passed" text not found)');
+  return { leftPaneHtml, testResultHtml };
+}
+
+// ---- Sending to the side panel ---------------------------------------------
+function extensionAlive(): boolean {
+  return !!chrome.runtime?.id; // false after the extension is reloaded
+}
+
+function sendSnapshot(): void {
+  if (!isDojoPage()) return;
+  if (!extensionAlive()) {
+    observer.disconnect();
+    return;
+  }
+  const snapshot = buildSnapshot();
+  const { updatedAt: _ignored, ...comparable } = snapshot;
+  const json = JSON.stringify(comparable);
+  if (json === lastSentJson) return; // e.g. only a timer ticked
+
+  const challengeChanged = !lastSentJson || JSON.parse(lastSentJson).challengeKey !== snapshot.challengeKey;
+  lastSentJson = json;
+  if (challengeChanged) requestCode(); // Dojo may have swapped the editor model
+
+  const msg: PanelMessage = { type: 'DOJO_SNAPSHOT', snapshot };
+  // Rejects when the side panel is closed; that's fine, it asks again on open.
+  chrome.runtime.sendMessage(msg).catch(() => {});
+}
+
+function scheduleSend(): void {
+  window.clearTimeout(timer);
+  timer = window.setTimeout(sendSnapshot, DEBOUNCE_MS);
+}
+
+function requestCode(): void {
+  const msg: IsolatedToMain = { source: ISOLATED_SOURCE, type: 'REQUEST_CODE' };
+  window.postMessage(msg, window.location.origin);
+}
+
+// ---- Wiring ----------------------------------------------------------------
+window.addEventListener('message', (event: MessageEvent) => {
+  if (event.source !== window) return;
+  const data = event.data as { source?: string; type?: string; code?: unknown } | null;
+  if (data?.source !== MAIN_SOURCE || data.type !== 'CODE') return;
+  code = typeof data.code === 'string' ? data.code : null;
+  scheduleSend();
+});
+
+// Editor typing churns the DOM constantly; code changes arrive via postMessage
+// instead, so mutations that are only inside the editor are ignored.
+const observer = new MutationObserver((mutations) => {
+  if (mutations.every((m) => insideEditor(m.target))) return;
+  scheduleSend();
+});
+observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+chrome.runtime.onMessage.addListener((msg: PanelMessage, _sender, sendResponse) => {
+  if (msg?.type === 'DOJO_GET_SNAPSHOT') {
+    sendResponse(isDojoPage() ? buildSnapshot() : null);
+  } else if (msg?.type === 'DOJO_DEBUG_DUMP') {
+    sendResponse(debugDump());
+  }
+});
+
+requestCode();
+scheduleSend();

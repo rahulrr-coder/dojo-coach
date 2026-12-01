@@ -1,0 +1,131 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1d1d1f;
+  --muted: #6b6b70;
+  --border: #e3e3e6;
+  --code-bg: #f5f5f7;
+  --pass: #1a7f37;
+  --fail: #b42318;
+  font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e;
+    --fg: #f2f2f4;
+    --muted: #9a9aa0;
+    --border: #38383c;
+    --code-bg: #2a2a2d;
+    --pass: #4ac26b;
+    --fail: #ff6b5e;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+main {
+  padding: 12px 16px 24px;
+}
+
+h1 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+h2 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0 0 6px;
+}
+
+section {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+
+section p {
+  margin: 0 0 4px;
+}
+
+h3 {
+  font-size: 12px;
+  font-weight: 600;
+  margin: 10px 0 4px;
+}
+
+.prewrap {
+  white-space: pre-wrap;
+}
+
+.small {
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  font-weight: 600;
+}
+
+.pass {
+  color: var(--pass);
+}
+
+.fail {
+  color: var(--fail);
+}
+
+pre {
+  margin: 0;
+  padding: 8px;
+  background: var(--code-bg);
+  border-radius: 6px;
+  overflow-x: auto;
+  font: 12px/1.45 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  white-space: pre;
+}
+
+footer {
+  font-size: 12px;
+}
+
+.warning {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--fail);
+  border-radius: 6px;
+  color: var(--fail);
+  font-size: 13px;
+}
+
+.debug {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.debug button {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--fg);
+  cursor: pointer;
+}

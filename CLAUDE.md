@@ -81,3 +81,4 @@ Change this contract only when both teammates agree, and update this file in the
 Add one dated line per session for decisions or changes in direction (newest last).
 - 2026-12-01: Scope finalised (5 capabilities + SolveX deliverables). Repo created. README pushed.
 - 2026-12-01: Stack decided: Chrome MV3, React + TS + Vite extension with a side panel, FastAPI + OpenAI backend. Hosting TBD. Vishal owns extension/, Rahul owns backend/.
+- 2026-12-01: Extension Milestone 1 on `feat/extension-dojo-reader` (page reader, no AI). Content scripts match `kalvium.community/*` and act only on `/dojo` paths, because in-app navigation to Dojo doesn't reload the page and a `/dojo/*` match would miss it. Monaco is read by a 500 ms poll. Title/statement selectors are unverified heuristics in `extension/src/content/isolated.ts`.

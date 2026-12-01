@@ -1,0 +1,56 @@
+// Message shapes shared by the content scripts and the side panel.
+
+// window.postMessage between the MAIN-world and isolated-world scripts.
+export const MAIN_SOURCE = 'dojo-coach-main';
+export const ISOLATED_SOURCE = 'dojo-coach-isolated';
+
+export type MainToIsolated = { source: typeof MAIN_SOURCE; type: 'CODE'; code: string | null };
+export type IsolatedToMain = { source: typeof ISOLATED_SOURCE; type: 'REQUEST_CODE' };
+
+// chrome.runtime messages between the isolated script and the side panel.
+
+// Field names follow the API contract's `challenge` where they overlap.
+export interface Challenge {
+  id: string; // short hash of the statement; changes => new challenge
+  label: string; // "Challenge #1"
+  title: string; // "Challenge #1: <first sentence>"
+  statement: string; // description before the first section heading
+  inputFormat: string;
+  outputFormat: string;
+  constraints: string; // "Constraints" + "Note" sections
+  examples: string;
+}
+
+export interface TestCase {
+  hidden: boolean; // "This is a hidden test case": fields stay empty
+  input: string;
+  expectedOutput: string;
+  output: string;
+}
+
+export interface TestResult {
+  passed: number;
+  total: number;
+  text: string;
+  selectedCase: TestCase | null; // the test-case tab currently shown
+}
+
+export interface DojoSnapshot {
+  build: string; // BUILD_ID of the content script; differs from the panel's when the tab is stale
+  url: string;
+  challengeKey: string; // = challenge.id, or '' when no challenge is found
+  challenge: Challenge | null; // null until the "Challenge #N" label is found
+  code: string | null; // null until Monaco has loaded
+  testResult: TestResult | null; // null until the student runs the tests
+  updatedAt: number;
+}
+
+export interface DebugDump {
+  leftPaneHtml: string | null;
+  testResultHtml: string | null;
+}
+
+export type PanelMessage =
+  | { type: 'DOJO_SNAPSHOT'; snapshot: DojoSnapshot }
+  | { type: 'DOJO_GET_SNAPSHOT' }
+  | { type: 'DOJO_DEBUG_DUMP' }; // TODO: remove before demo

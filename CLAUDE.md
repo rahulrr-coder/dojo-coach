@@ -1,0 +1,83 @@
+# Dojo Coach: project rules
+
+Read this at the start of every session. It is the source of truth for what we are building. If a request conflicts with it, point that out before writing code.
+
+## What we're building
+A browser extension (plus a small backend) that coaches Kalvium students on Dojo coding problems **without ever giving them code**. Team Fable, Kalvium SolveX 2026.
+
+- Build window ends: **3 Dec 2026, 6 PM IST**. Showcase: 4 Dec.
+- No new features after **3 Dec, 3 PM**. After that, only fixes, tests, README and the demo video.
+
+## Hard rules (never break)
+1. **Never show code or the full solution to the student**, at any hint level. The backend must run a guard that rejects model replies containing code.
+2. **Diagnose from evidence.** Label every diagnosis as `observed` (seen on the page) or `likely` (a hypothesis). Never claim to know hidden test cases.
+3. **Student data stays local.** Code and attempt history live in the extension's local storage. The backend stores nothing.
+4. **No API keys in the extension.** All model calls go through the backend.
+5. **Don't read Dojo hints the student hasn't opened.** Only use hints already revealed.
+6. **Python only** for the MVP.
+
+## MVP scope (must have)
+1. **Challenge reading:** title, statement, I/O format, constraints (including banned operations), examples, language, current code from Monaco, latest test result (passed/total, visible input/expected/actual, error text). Detect challenge changes even when the URL doesn't change.
+2. **3-level coaching:** 1 nudge, 2 approach, 3 reasoning breakdown. The student can reply, and the next hint adapts to the reply.
+3. **Failure diagnosis:** categories `syntax`, `runtime`, `logic`, `edge_case`, `efficiency`, `constraint_violation`, `unknown`. Unknown asks for more evidence instead of guessing.
+4. **Attempt memory:** per challenge, store code snapshot, test run, diagnosis, hints shown and student replies. Send a short summary (not full history) to the backend so hints don't repeat.
+5. **Cold re-solve:** a challenge that needed level 2 or 3 help comes back after 48 hours, with coaching locked until the student attempts it alone. Compare with the first time. A demo mode uses 2 minutes instead of 48 hours.
+6. **SolveX deliverables:** deployed backend with `/health`, latency and error logging, pytest tests (guard and response format), README, backup demo video.
+
+## Out of scope (do not build)
+Dashboards, mentor views, accounts, a cloud database, leaderboards, points, streaks, BYOK, other languages or sites, RAG or vector DBs, fine-tuning, a Web Store release. If one of these seems needed, ask first.
+
+## API contract (extension ↔ backend)
+Request:
+```json
+{
+  "challenge": {"id": "", "title": "", "statement": "", "constraints": "", "examples": "", "language": "python", "opened_hints": []},
+  "code": "",
+  "test_run": {"passed": 0, "total": 0, "visible_input": "", "expected_output": "", "actual_output": "", "error_text": ""},
+  "history_summary": "",
+  "mode": "start | debug",
+  "level": 1,
+  "student_reply": ""
+}
+```
+Response:
+```json
+{"category": "", "evidence": "observed | likely", "message": "", "question": "", "level": 1}
+```
+Change this contract only when both teammates agree, and update this file in the same commit.
+
+## Tech stack (decided 1 Dec 2026)
+- **Browser:** Chrome, Manifest V3, installed with "Load unpacked". Firefox is not a target for the MVP.
+- **Extension:** React + TypeScript + Vite.
+  - The UI is a Chrome **side panel** (`chrome.sidePanel`).
+  - Two content scripts on `kalvium.community/dojo/*`: one in the `MAIN` world reads Monaco (`window.monaco`) and posts the code with `window.postMessage`; one in the isolated world reads the DOM, listens for those messages, watches changes with a MutationObserver, and forwards everything to the side panel.
+  - Storage: `chrome.storage.local`.
+- **Backend:** Python 3.11+, FastAPI, Pydantic, `openai` SDK, pytest. The OpenAI key lives only in the backend `.env` (never committed). Model name comes from an env variable.
+- **Hosting:** not decided yet. Keep the backend deployable anywhere (a `requirements.txt`, port from `$PORT`, CORS open to the extension).
+
+## Team and ownership
+- **Vishal (`vishalm342`):** `extension/`: content scripts, side panel, local storage, cold re-solve.
+- **Rahul (`rahulrr-coder`):** `backend/`: FastAPI, prompts, no-code guard, diagnosis, tests, deployment.
+- Work on feature branches (`feat/extension-...`, `feat/backend-...`) and merge to `main` with a pull request. Stay inside your own folder; the API contract is the only shared piece.
+
+## Architecture
+- `extension/`: content script (reads the Dojo DOM and Monaco), sidebar UI, local storage, cold re-solve scheduler
+- `backend/`: FastAPI with `POST /coach`, `POST /diagnose`, `GET /health`; prompt builder; no-code guard; one hosted LLM
+- Data model (local storage): `CHALLENGE`, `ATTEMPT`, `TEST_RUN`, `HINT`, `RESOLVE`
+
+## Dojo page notes (verified 29 Nov 2026)
+- The editor is Monaco and is reachable through `window.monaco.editor.getModels()[0].getValue()` in the page context. A content script needs a page-injected script to read it.
+- The test result banner text reads like "You have passed 8/15 tests". Each test case has its own tab; visible cases show Input, Expected Output and Output; hidden cases show "This is a hidden test case".
+- The Hints panel has Hint 1–3, unlocked in order, each behind a "View Hint" button.
+- Known Dojo issue: the empty-input test can crash inside Dojo's own starter code (`input()` on a missing line). Use it as a demo example and treat such errors as possibly not the student's fault.
+
+## Working agreements
+- Keep the code simple. Choose the plainest approach that works by the deadline.
+- Every backend change keeps `pytest` passing.
+- Commit small, with clear messages.
+- When unsure about scope, ask instead of building.
+
+## Session log
+Add one dated line per session for decisions or changes in direction (newest last).
+- 2026-12-01: Scope finalised (5 capabilities + SolveX deliverables). Repo created. README pushed.
+- 2026-12-01: Stack decided: Chrome MV3, React + TS + Vite extension with a side panel, FastAPI + OpenAI backend. Hosting TBD. Vishal owns extension/, Rahul owns backend/.

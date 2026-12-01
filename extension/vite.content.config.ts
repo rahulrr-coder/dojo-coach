@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => {
   if (!target) throw new Error(`Unknown content script mode "${mode}"`);
   return {
     publicDir: false,
+    define: { __BUILD_ID__: JSON.stringify(process.env.BUILD_ID ?? 'dev') },
     build: {
       outDir: 'dist',
       emptyOutDir: false,

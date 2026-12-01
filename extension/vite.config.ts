@@ -10,6 +10,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 // Chrome loads them as classic scripts, so they must be single IIFE files.
 export default defineConfig({
   plugins: [react()],
+  define: { __BUILD_ID__: JSON.stringify(process.env.BUILD_ID ?? 'dev') },
   base: './',
   build: {
     outDir: 'dist',

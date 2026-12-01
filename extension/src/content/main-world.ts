@@ -37,11 +37,20 @@ function check(force = false): void {
 }
 
 // The isolated script may load after us; it asks for the current code on start.
-window.addEventListener('message', (event: MessageEvent) => {
+function onMessage(event: MessageEvent): void {
   if (event.source !== window) return;
   const data = event.data as { source?: string; type?: string } | null;
   if (data?.source === ISOLATED_SOURCE && data.type === 'REQUEST_CODE') check(true);
-});
+}
 
-setInterval(() => check(), POLL_MS);
+// After an extension reload the background injects us again into open tabs;
+// stop the previous copy so only one poller runs.
+const page = window as unknown as { __dojoCoachMainStop?: () => void };
+page.__dojoCoachMainStop?.();
+window.addEventListener('message', onMessage);
+const intervalId = window.setInterval(() => check(), POLL_MS);
+page.__dojoCoachMainStop = () => {
+  window.clearInterval(intervalId);
+  window.removeEventListener('message', onMessage);
+};
 check(true);

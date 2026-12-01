@@ -36,6 +36,7 @@ export interface TestResult {
 }
 
 export interface DojoSnapshot {
+  build: string; // BUILD_ID of the content script; differs from the panel's when the tab is stale
   url: string;
   challengeKey: string; // = challenge.id, or '' when no challenge is found
   challenge: Challenge | null; // null until the "Challenge #N" label is found

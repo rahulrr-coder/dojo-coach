@@ -104,6 +104,15 @@ footer {
   font-size: 12px;
 }
 
+.warning {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--fail);
+  border-radius: 6px;
+  color: var(--fail);
+  font-size: 13px;
+}
+
 .debug {
   margin-top: 16px;
   padding-top: 12px;

@@ -3,8 +3,13 @@
   "name": "Dojo Coach",
   "version": "0.1.0",
   "description": "Coaches Kalvium students on Dojo problems without giving them code.",
-  "permissions": ["sidePanel"],
-  "host_permissions": ["https://kalvium.community/*"],
+  "permissions": [
+    "sidePanel",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://kalvium.community/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -17,14 +22,22 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://kalvium.community/*"],
-      "js": ["content-main.js"],
+      "matches": [
+        "https://kalvium.community/*"
+      ],
+      "js": [
+        "content-main.js"
+      ],
       "world": "MAIN",
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://kalvium.community/*"],
-      "js": ["content-isolated.js"],
+      "matches": [
+        "https://kalvium.community/*"
+      ],
+      "js": [
+        "content-isolated.js"
+      ],
       "run_at": "document_idle"
     }
   ]

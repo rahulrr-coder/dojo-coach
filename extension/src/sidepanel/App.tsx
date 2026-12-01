@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { BUILD_ID } from '../shared/build';
 import type { DebugDump, DojoSnapshot, PanelMessage } from '../shared/messages';
 import './styles.css';
 
@@ -64,6 +65,13 @@ export function App() {
           Dojo Coach can read it.
         </p>
       )}
+      {status === 'ready' && snapshot && snapshot.build !== BUILD_ID && (
+        <p className="warning">
+          This tab is running an older Dojo Coach build, so results may be wrong. Open{' '}
+          <code>chrome://extensions</code> and click reload on Dojo Coach; open Dojo tabs update
+          automatically.
+        </p>
+      )}
       {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} />}
       <DebugDumpButton tabId={activeTabId} />
     </main>
@@ -88,7 +96,9 @@ function DebugDumpButton({ tabId }: { tabId: MutableRefObject<number | null> }) 
           `${res.testResultHtml?.length ?? 0} chars. See the Dojo tab's DevTools console.`,
       );
     } catch {
-      setNote('Could not reach the Dojo tab. Reload it and try again.');
+      setNote(
+        'No answer from the Dojo tab. Its script may be an older build: reload Dojo Coach in chrome://extensions and try again.',
+      );
     }
   }
 

@@ -17,6 +17,7 @@ import {
   type TestCase,
   type TestResult,
 } from '../shared/messages';
+import { BUILD_ID } from '../shared/build';
 import { extractStatement, firstSentence, hashText, parseTestCase, splitSections } from './parse';
 
 const EDITOR_SELECTOR = '.monaco-editor';
@@ -153,6 +154,7 @@ function readTestResult(): TestResult | null {
 function buildSnapshot(): DojoSnapshot {
   const challenge = readChallenge();
   return {
+    build: BUILD_ID,
     url: location.href,
     // The URL doesn't change between challenges, so the statement hash is the key.
     challengeKey: challenge?.id ?? '',

@@ -10,7 +10,7 @@ import { useResolve } from './useResolve';
 import { ComparisonCard, DueCards } from './ResolveCards';
 import type { ChallengeMemory } from '../shared/memory';
 import type { DojoSnapshot, PanelMessage } from '../shared/messages';
-import { LANGUAGE_LABELS } from '../shared/language';
+import { LANGUAGE_LABELS, unsupportedLanguageNote } from '../shared/language';
 import { isOverlay, sendLayout } from '../shared/layout';
 import { HOST_SOURCE, type HostViewMessage, type WhoAmIMessage } from '../shared/messages';
 import { TeachFooter } from './TeachFooter';
@@ -30,7 +30,9 @@ export function App() {
   const [status, setStatus] = useState<Status>('loading');
   const activeTabId = useRef<number | null>(null);
   const memory = useChallengeMemory(status === 'ready' ? snapshot : null);
-  const resolve = useResolve(status === 'ready' ? snapshot : null, memory);
+  // Cold re-solve is Dojo-only (v3): on other sites nothing is scheduled and nothing locks.
+  const isDojo = (snapshot?.site ?? 'dojo') === 'dojo';
+  const resolve = useResolve(status === 'ready' && isDojo ? snapshot : null, memory);
   const [busy, setBusy] = useState(false); // a coach request is in flight
   const [overlayClosed, setOverlayClosed] = useState(false); // overlay hidden: don't prefetch
   const [view, setViewState] = useState<'full' | 'pill'>('full');
@@ -178,9 +180,10 @@ export function App() {
   }
 
   const ready = status === 'ready' && snapshot;
-  const win = !!ready && showWin(snapshot.testResult, memory) && resolve.current?.status !== 'passed';
+  const win =
+    !!ready && snapshot.languageSupported !== false && showWin(snapshot.testResult, memory) && resolve.current?.status !== 'passed';
   const resolveNote =
-    memory && memory.maxLevelUsed >= 2 && !resolve.current
+    isDojo && memory && memory.maxLevelUsed >= 2 && !resolve.current
       ? `This one comes back in ${timeUntil(firstDelay(DEFAULT_DEMO_MODE))} for a cold re-solve, to see if it stuck.`
       : '';
 
@@ -224,9 +227,10 @@ export function App() {
           Reload the Dojo page once to use {BUILD_LABEL}.
         </p>
       )}
-      <DueCards items={resolve.dueOthers} />
+      {isDojo && <DueCards items={resolve.dueOthers} />}
       {ready && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
-      {ready && !win && (
+      {ready && snapshot.languageSupported === false && <p className="notice">{unsupportedLanguageNote()}</p>}
+      {ready && !win && snapshot.languageSupported !== false && (
         <Coach
           key={`${snapshot.challengeKey}#${fresh}`}
           snapshot={snapshot}
@@ -333,7 +337,7 @@ function Header({
               {summary}
             </span>
           )}
-          <span className="pill">{LANGUAGE_LABELS[snapshot!.language]}</span>
+          {snapshot!.languageSupported !== false && <span className="pill">{LANGUAGE_LABELS[snapshot!.language]}</span>}
         </div>
       )}
     </header>

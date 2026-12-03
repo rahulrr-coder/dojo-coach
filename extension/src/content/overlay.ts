@@ -1,11 +1,11 @@
 // Everything Dojo Coach draws on the Dojo page lives here, inside ONE closed shadow root
 // on #dojo-coach-root: the frosted panel frame (backing div + extension iframe).
-// Only active on /dojo/workout pages. See docs/REDESIGN.md.
+// Only active on practice pages of the supported sites (hard rule 7). See docs/REDESIGN.md.
 
 import { HOST_SOURCE, type HostViewMessage, type LayoutView } from '../shared/messages';
 import { parseLayoutMessage } from '../shared/layoutMessage';
 import { fullBox, pillBox, type Box } from '../shared/overlayGeometry';
-import { isWorkoutPath } from '../shared/paths';
+import { isPracticeUrl } from '../shared/paths';
 import { reducedMotion as scanReduced, runScan, type ScanInfo } from './scan';
 
 export const ROOT_ID = 'dojo-coach-root';
@@ -321,7 +321,7 @@ export function getView(): LayoutView {
 }
 
 export function setView(next: LayoutView): void {
-  if (next === view || !isWorkoutPath(location.pathname)) return;
+  if (next === view || !isPracticeUrl(location.href)) return;
   ensureFrame();
   if (!frame) return;
   const from = view;
@@ -360,7 +360,7 @@ export function setView(next: LayoutView): void {
 }
 
 export function toggleOverlay(): void {
-  if (!isWorkoutPath(location.pathname)) return;
+  if (!isPracticeUrl(location.href)) return;
   if (view === 'closed') void openPanel();
   else setView('closed');
 }
@@ -389,7 +389,7 @@ export function destroyOverlay(): void {
 // (SPA navigation) or the extension context died (reloaded extension).
 export function syncOverlay(): void {
   if (!alive()) return retire();
-  if (!isWorkoutPath(location.pathname)) {
+  if (!isPracticeUrl(location.href)) {
     destroyOverlay();
     return;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { languageFromPath, looksLikeError, normalizeLanguage } from '../shared/language';
+import { languageFromPath, looksLikeError, normalizeLanguage, resolveLanguage, unsupportedLanguageNote } from '../shared/language';
 
 describe('normalizeLanguage', () => {
   it('maps aliases to the four languages', () => {
@@ -39,5 +39,31 @@ describe('looksLikeError', () => {
   it('does not flag normal output', () => {
     expect(looksLikeError('42')).toBe(false);
     expect(looksLikeError('')).toBe(false);
+  });
+});
+
+describe('resolveLanguage (hard rule 6)', () => {
+  it("uses Monaco's id first, then the page", () => {
+    expect(resolveLanguage('cpp', 'Python3', 'leetcode')).toEqual({ language: 'cpp', supported: true });
+    expect(resolveLanguage(null, 'Java', 'leetcode')).toEqual({ language: 'java', supported: true });
+    expect(resolveLanguage('plaintext', 'JavaScript', 'hackerrank')).toEqual({ language: 'javascript', supported: true });
+  });
+
+  it('on LeetCode and HackerRank any other language is unsupported', () => {
+    expect(resolveLanguage('go', 'Go', 'leetcode').supported).toBe(false);
+    expect(resolveLanguage('rust', null, 'hackerrank').supported).toBe(false);
+    expect(resolveLanguage(null, null, 'leetcode').supported).toBe(false);
+  });
+
+  it('Dojo keeps its old fallback to Python', () => {
+    expect(resolveLanguage(null, null, 'dojo')).toEqual({ language: 'python', supported: true });
+    expect(resolveLanguage('go', null, 'dojo')).toEqual({ language: 'python', supported: true });
+  });
+
+  it('the unsupported note names the four languages', () => {
+    expect(unsupportedLanguageNote()).toBe(
+      'Dojo Coach supports Python, C++, Java and JavaScript. Switch the editor language to get coaching.',
+    );
+    expect(unsupportedLanguageNote('LeetCode Coach')).toContain('LeetCode Coach supports');
   });
 });

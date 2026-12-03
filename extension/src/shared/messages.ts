@@ -54,7 +54,10 @@ export interface DojoSnapshot {
   challengeKey: string; // = challenge.id, or '' when no challenge is found
   challenge: Challenge | null; // null until the "Challenge #N" label is found
   code: string | null; // null until Monaco has loaded
-  language: Language; // from Monaco, else the workout URL, else 'python'
+  language: Language; // from Monaco, else the page, else 'python' (Dojo only)
+  // false when the editor's language isn't one of ours (on LeetCode/HackerRank): the panel says so and
+  // sends nothing (hard rule 6). Missing = supported (an older content script).
+  languageSupported?: boolean;
   testResult: TestResult | null; // null until the student runs the tests
   // "Try it first" (shared/attempt.ts): own code written, and tests run with it.
   attempt: { edited: boolean; unlocked: boolean };

@@ -1,47 +1,30 @@
-// Isolated-world content script. Reads the challenge and test result from the
-// Dojo DOM, receives the editor code from the MAIN-world script, and sends a
-// snapshot to the side panel whenever something changes. A MutationObserver
-// catches challenge and test-result changes even when the URL stays the same.
-//
-// Dojo's class names may be generated, so elements are located by their text.
-// It reads only what is visible on the page: no unopened hints, no hidden tests.
+// Isolated-world content script (all three sites). The site adapter (content/sites/*) reads the
+// challenge and test result from the page's DOM; this script keeps the generic parts: it receives the
+// editor code from the MAIN-world script, watches changes with a MutationObserver, tracks "try it
+// first", and sends a snapshot to the panel whenever something changes, even when the URL stays the
+// same. It acts only on practice pages (hard rule 7) and never clicks anything on the page.
 
 import {
   ISOLATED_SOURCE,
   MAIN_SOURCE,
   type Challenge,
-  type DojoSnapshot,
+  type DojoSnapshot, // the name stayed; it now means "a snapshot of any supported site"
   type IsolatedToMain,
   type PageToolbarMessage,
   type PanelMessage,
-  type TestCase,
-  type TestResult,
 } from '../shared/messages';
 import { BUILD_ID } from '../shared/build';
 import { initOverlay, isInsideOverlay, setCoachState, syncOverlay, toggleOverlay } from './overlay';
 import { ATTEMPT_PREFIX, attemptKey, fromSaved, isEdited, isUnlocked, observe, type AttemptState } from '../shared/attempt';
-import { isWorkoutPath } from '../shared/paths';
-import { languageFromPath, LANGUAGE_LABELS, looksLikeError, normalizeLanguage, type Language } from '../shared/language';
+import { LANGUAGE_LABELS, looksLikeError, resolveLanguage, type Language } from '../shared/language';
 import type { ScanInfo } from './scan';
-import {
-  extractStatement,
-  firstSentence,
-  hashText,
-  looksLikeHintsView,
-  parseOpenedHints,
-  parseTestCase,
-  splitSections,
-} from './parse';
+import { adapterFor } from './sites';
+import { insideEditor } from './sites/dom';
 
-const EDITOR_SELECTOR = '.monaco-editor';
-const LABEL_RE = /^Challenge #\d+/;
-const TEST_RESULT_RE = /You have passed\s*(\d+)\s*\/\s*(\d+)\s*tests?/i;
-// Dojo's extra checks (banned functions and the like) can fail even when every test passes.
-const CHECKS_FAILED_RE = /didn[’'`]?t pass all (?:of )?the required checks/i;
-const HIDDEN_CASE_TEXT = 'This is a hidden test case';
+// The manifest only injects us on the three supported hosts, so an adapter always exists.
+const adapter = adapterFor(location)!;
 
 const DEBOUNCE_MS = 300;
-const MAX_STATEMENT_CHARS = 8000;
 const ATTEMPT_MS = 400; // must stay above DEBOUNCE_MS so snapshot sends aren't starved
 
 let code: string | null = null;
@@ -49,202 +32,39 @@ let monacoLanguage: string | null = null;
 let lastSentJson = '';
 let timer: number | undefined;
 
-// ---- DOM helpers -----------------------------------------------------------
-// Only coding workouts. Other Dojo pages (the belt test in particular) are left alone.
-function isWorkoutPage(): boolean {
-  return isWorkoutPath(location.pathname);
+// Hard rule 7 lives in the adapter: anything that isn't a practice page is left completely alone.
+function isPracticePage(): boolean {
+  return adapter.isPracticePage(new URL(location.href));
 }
 
-function insideEditor(node: Node | null): boolean {
-  const el = node instanceof Element ? node : node?.parentElement;
-  return !!el?.closest(EDITOR_SELECTOR);
+// Every storage key is built from the challenge id, so the "<site>:" prefix added here separates
+// problems on different sites automatically. (The adapter's own id is the raw hash / URL slug.)
+function prefixed(challenge: Challenge | null): Challenge | null {
+  return challenge ? { ...challenge, id: `${adapter.site}:${challenge.id}` } : null;
 }
 
-function isVisible(el: Element): boolean {
-  return el.getClientRects().length > 0;
-}
-
-function innerText(el: Element): string {
-  return (el as HTMLElement).innerText ?? '';
-}
-
-// First visible text node outside the editor that satisfies `test`.
-function findText(test: (text: string) => boolean): Text | null {
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const parent = node.parentElement;
-    if (!parent || !test(node.nodeValue ?? '')) continue;
-    if (insideEditor(parent) || !isVisible(parent)) continue;
-    return node as Text;
-  }
-  return null;
-}
-
-// ---- Challenge -------------------------------------------------------------
-// Cached because Dojo's timers mutate the DOM every second.
-let cachedLabel: Element | null = null;
-let cachedPane: Element | null = null;
-
-function findLabel(): { el: Element; text: string } | null {
-  const cachedMatch = cachedLabel?.isConnected ? cachedLabel.textContent?.trim().match(LABEL_RE) : null;
-  if (cachedLabel && cachedMatch) return { el: cachedLabel, text: cachedMatch[0] };
-
-  // React renders `Challenge #{n}` as two text nodes ("Challenge #", "1"), so
-  // match on the parent element's whole text, not on a single text node.
-  const node = findText((t) => t.includes('Challenge #'));
-  const el = node?.parentElement;
-  const match = el?.textContent?.trim().match(LABEL_RE);
-  if (!el || !match) return null;
-  cachedLabel = el;
-  cachedPane = null;
-  return { el, text: match[0] };
-}
-
-// The left pane is the highest ancestor of the label that doesn't also hold the
-// editor. If Monaco isn't on the page yet, stop once the problem text is included.
-function findLeftPane(label: Element): Element {
-  if (cachedPane?.isConnected && cachedPane.contains(label)) return cachedPane;
-  const editorPresent = !!document.querySelector(EDITOR_SELECTOR);
-  let pane: Element = label;
-  for (let el = label.parentElement; el && el !== document.body; el = el.parentElement) {
-    if (editorPresent) {
-      if (el.querySelector(EDITOR_SELECTOR)) break;
-      pane = el;
-    } else {
-      pane = el;
-      if (innerText(el).includes('Input Format')) break;
-    }
-  }
-  cachedPane = pane;
-  return pane;
-}
-
-let lastChallenge: Challenge | null = null;
-
-function readChallenge(): Challenge | null {
-  const label = findLabel();
-  if (!label) return null;
-  const pane = findLeftPane(label.el);
-  const paneText = innerText(pane);
-  // If the Hints tab replaces the description, keep the challenge we already read
-  // instead of treating the hint text as a new challenge.
-  if (lastChallenge && lastChallenge.label === label.text && looksLikeHintsView(paneText)) return lastChallenge;
-  const statement = extractStatement(paneText, label.text).slice(0, MAX_STATEMENT_CHARS);
-  const sections = splitSections(statement);
-  lastChallenge = {
-    id: hashText(statement),
-    label: label.text,
-    title: `${label.text}: ${firstSentence(sections.description)}`,
-    statement: sections.description,
-    inputFormat: sections.inputFormat,
-    outputFormat: sections.outputFormat,
-    constraints: sections.constraints,
-    examples: sections.examples,
-  };
-  return lastChallenge;
-}
-
-// ---- Opened hints ----------------------------------------------------------
-// Reads only hint text that is already visible. It never clicks "View Hint" or
-// any other button. The Hints tab may not be rendered while another tab is
-// selected, so the hints seen are remembered per challenge.
-const hintSlots = new Map<string, string[]>(); // challenge id -> hint text by slot (Hint 1..3)
-
-function findHintsRegion(): string | null {
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const parent = node.parentElement;
-    if (!parent || !(node.nodeValue ?? '').includes('Hint')) continue;
-    if (insideEditor(parent) || !isVisible(parent)) continue;
-    if (!/^Hint\s*1\b/i.test(parent.textContent?.trim() ?? '')) continue;
-    // Smallest ancestor that holds all three hint headings, without reaching the editor.
-    let region: Element = parent;
-    for (let el: Element | null = parent, i = 0; el && el !== document.body && i < 8; el = el.parentElement, i++) {
-      if (el.querySelector(EDITOR_SELECTOR)) break;
-      region = el;
-      const text = innerText(el);
-      if (/Hint\s*2\b/i.test(text) && /Hint\s*3\b/i.test(text)) break;
-    }
-    return innerText(region);
-  }
-  return null;
-}
-
-function readOpenedHints(challengeId: string): string[] {
-  if (!challengeId) return [];
-  const slots = hintSlots.get(challengeId) ?? [];
-  const region = findHintsRegion();
-  if (region) {
-    for (const { n, text } of parseOpenedHints(region)) slots[n - 1] = text;
-    hintSlots.set(challengeId, slots);
-  }
-  return slots.filter(Boolean);
-}
-
-// ---- Test result -----------------------------------------------------------
-function hasLine(text: string, label: string): boolean {
-  return text.split('\n').some((line) => line.trim().replace(/:$/, '').toLowerCase() === label);
-}
-
-// The selected test-case tab is the only one visible.
-function readSelectedCase(): TestCase | null {
-  if (findText((t) => t.includes(HIDDEN_CASE_TEXT))) {
-    return { hidden: true, input: '', expectedOutput: '', output: '', compilerMessage: '' };
-  }
-  const expected = findText((t) => t.trim().replace(/:$/, '').toLowerCase() === 'expected output');
-  for (let el = expected?.parentElement ?? null; el && el !== document.body; el = el.parentElement) {
-    const text = innerText(el);
-    if (hasLine(text, 'input') && hasLine(text, 'output')) {
-      return { hidden: false, ...parseTestCase(text) };
-    }
-  }
-  return null;
-}
-
-function readTestResult(): TestResult | null {
-  const match = document.body.textContent?.match(TEST_RESULT_RE);
-  // Dojo shows "You have passed 0/0 tests" while a run is in progress; skip it.
-  if (!match || Number(match[2]) === 0) return null;
-  return {
-    passed: Number(match[1]),
-    total: Number(match[2]),
-    text: match[0],
-    checksFailed: readChecksFailed(),
-    selectedCase: readSelectedCase(),
-  };
-}
-
-// Dojo's "Your code didn't pass all the required checks" line (with any reason next to it), or ''.
-function readChecksFailed(): string {
-  const node = findText((t) => CHECKS_FAILED_RE.test(t));
-  if (!node) return '';
-  const own = node.parentElement?.textContent ?? '';
-  const block = node.parentElement?.parentElement?.textContent ?? '';
-  // The surrounding block may name the banned function; use it only if it stays short.
-  const text = block.length <= 300 && !TEST_RESULT_RE.test(block) ? block : own;
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-// Monaco's language id first, then the workout URL (/dojo/workout/java), else Python.
-function currentLanguage(): Language {
-  return normalizeLanguage(monacoLanguage) ?? languageFromPath(location.pathname) ?? 'python';
+function currentLanguage(): { language: Language; supported: boolean } {
+  return resolveLanguage(monacoLanguage, adapter.languageFromPage(), adapter.site);
 }
 
 function buildSnapshot(): DojoSnapshot {
-  const challenge = readChallenge();
-  const language = currentLanguage();
+  const raw = adapter.readChallenge();
+  const challenge = prefixed(raw);
+  const { language, supported } = currentLanguage();
   const attempt = challenge ? attempts.get(attemptKey(challenge.id, language)) : undefined;
   return {
     build: BUILD_ID,
+    site: adapter.site,
     url: location.href,
-    // The URL doesn't change between challenges, so the statement hash is the key.
+    // The URL doesn't change between Dojo challenges, so the statement hash is the key.
     challengeKey: challenge?.id ?? '',
     challenge,
     code,
     language,
-    testResult: readTestResult(),
+    languageSupported: supported,
+    testResult: adapter.readTestResult(),
     attempt: { edited: isEdited(attempt, code, language), unlocked: isUnlocked(attempt, code, language) },
-    openedHints: readOpenedHints(challenge?.id ?? ''),
+    openedHints: adapter.readOpenedHints(raw?.id ?? ''),
     updatedAt: Date.now(),
   };
 }
@@ -278,25 +98,28 @@ function trackAttempt(): void {
     window.clearInterval(attemptTimer);
     return;
   }
-  if (!isWorkoutPage()) return;
-  const challenge = readChallenge();
+  if (!isPracticePage()) return;
+  const challenge = prefixed(adapter.readChallenge());
   if (!challenge) return;
-  const language = currentLanguage();
+  const { language } = currentLanguage();
   const key = attemptKey(challenge.id, language);
   const before = attempts.get(key);
   if (!before) return loadAttempt(key);
 
-  const match = document.body.textContent?.match(TEST_RESULT_RE);
-  const running = !!match && Number(match[2]) === 0;
-  const checksFailed = !running && !!document.body.textContent?.match(CHECKS_FAILED_RE);
-  const score = match && !running ? `${match[1]}/${match[2]}${checksFailed ? '!' : ''}` : '';
-  const state = observe(before, { code, language, running, score, now: Date.now() });
+  // The adapter says whether the tests are running and what the last finished score was. null = it
+  // can't tell (a site whose runs we can't detect): then the gate opens as soon as the code differs
+  // from the starter, since "ran their own code" can't be observed.
+  const run = adapter.runState();
+  const state = observe(before, { code, language, running: run?.running ?? false, score: run?.score ?? '', now: Date.now() });
+  if (!run && isEdited(state, code, language)) state.unlocked = true;
   attempts.set(key, state);
   if (state.starter !== before.starter || state.unlocked !== before.unlocked) {
     void chrome.storage.local.set({ [key]: { starter: state.starter, unlocked: state.unlocked } });
   }
 
-  const failing = !!match && !running && (Number(match[1]) < Number(match[2]) || checksFailed);
+  // "p/t" with a trailing "!" when a required check failed.
+  const score = /^(\d+)\/(\d+)(!?)$/.exec(run?.score ?? '');
+  const failing = !!score && (Number(score[1]) < Number(score[2]) || !!score[3]);
   const open = isUnlocked(state, code, language);
   setCoachState({ locked: !open, failedRun: open && failing && state.runs ? `${key}#${state.runs}` : '' });
   const status = `${key}|${isEdited(state, code, language)}|${open}`;
@@ -312,7 +135,7 @@ function extensionAlive(): boolean {
 }
 
 function sendSnapshot(): void {
-  if (!isWorkoutPage()) {
+  if (!isPracticePage()) {
     lastSentJson = ''; // so returning to a workout sends a fresh snapshot
     return;
   }
@@ -348,7 +171,7 @@ function requestCode(): void {
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window) return;
   const data = event.data as { source?: string; type?: string; code?: unknown; language?: unknown } | null;
-  if (data?.source !== MAIN_SOURCE || data.type !== 'CODE' || !isWorkoutPage()) return;
+  if (data?.source !== MAIN_SOURCE || data.type !== 'CODE' || !isPracticePage()) return;
   code = typeof data.code === 'string' ? data.code : null;
   monacoLanguage = typeof data.language === 'string' ? data.language : null;
   scheduleSend();
@@ -358,30 +181,23 @@ window.addEventListener('message', (event: MessageEvent) => {
 // instead, so mutations that are only inside the editor are ignored.
 const observer = new MutationObserver((mutations) => {
   syncOverlay();
-  if (!isWorkoutPage()) return;
+  if (!isPracticePage()) return;
   // Ignore the editor's own churn and anything inside our overlay, or its animation would loop.
-  if (mutations.every((m) => insideEditor(m.target) || isInsideOverlay(m.target))) return;
+  if (mutations.every((m) => insideEditor(m.target, adapter.editorSelector) || isInsideOverlay(m.target))) return;
   scheduleSend();
 });
 observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 
 chrome.runtime.onMessage.addListener((msg: PanelMessage | PageToolbarMessage, _sender, sendResponse) => {
   if (msg?.type === 'DOJO_GET_SNAPSHOT') {
-    sendResponse(isWorkoutPage() ? buildSnapshot() : null);
+    sendResponse(isPracticePage() ? buildSnapshot() : null);
   } else if (msg?.type === 'TOGGLE_OVERLAY') {
-    toggleOverlay(); // does nothing outside /dojo/workout
+    toggleOverlay(); // does nothing outside a practice page
   }
 });
 
 // ---- Sweep info ------------------------------------------------------------
-// The three boxes the sweep points at, and the real facts for its log.
-function findRegions(): ScanInfo['regions'] {
-  const label = findLabel();
-  const banner = findText((t) => /You have passed/i.test(t))?.parentElement ?? null;
-  const editor = [...document.querySelectorAll(EDITOR_SELECTOR)].find(isVisible) ?? null;
-  return { problem: label ? findLeftPane(label.el) : null, code: editor, tests: banner };
-}
-
+// The three boxes the sweep points at (from the adapter), and the real facts for its log.
 function scanInfo(): ScanInfo {
   const snap = buildSnapshot();
   const c = snap.challenge;
@@ -409,7 +225,7 @@ function scanInfo(): ScanInfo {
     facts.push('› tests not run yet');
   }
   facts.push('✓ ready');
-  return { key: snap.challengeKey, regions: findRegions(), facts };
+  return { key: snap.challengeKey, regions: adapter.regions(), facts };
 }
 
 initOverlay(scanInfo);

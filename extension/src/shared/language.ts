@@ -44,3 +44,19 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
   java: 'Java',
   javascript: 'JavaScript',
 };
+
+// Monaco's language id first, then the page's own hint (Dojo: the workout URL; other sites: the
+// language picker). No match means "not supported" (hard rule 6), except on Dojo, which only offers our
+// four languages and keeps its old fallback to Python.
+export function resolveLanguage(
+  monacoId: string | null | undefined,
+  pageRaw: string | null | undefined,
+  site: 'dojo' | 'leetcode' | 'hackerrank',
+): { language: Language; supported: boolean } {
+  const found = normalizeLanguage(monacoId) ?? normalizeLanguage(pageRaw);
+  return { language: found ?? 'python', supported: !!found || site === 'dojo' };
+}
+
+// Shown instead of coaching when the editor is set to another language (LeetCode, HackerRank).
+export const unsupportedLanguageNote = (name = 'Dojo Coach') =>
+  `${name} supports Python, C++, Java and JavaScript. Switch the editor language to get coaching.`;

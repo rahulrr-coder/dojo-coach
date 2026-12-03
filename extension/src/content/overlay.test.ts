@@ -42,7 +42,11 @@ function fakePage() {
     innerWidth: 1300,
     innerHeight: 900,
   });
-  vi.stubGlobal('location', { pathname: '/dojo/workout/python' });
+  vi.stubGlobal('location', {
+    pathname: '/dojo/workout/python',
+    hostname: 'kalvium.community',
+    href: 'https://kalvium.community/dojo/workout/python',
+  });
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   return {
     listeners,

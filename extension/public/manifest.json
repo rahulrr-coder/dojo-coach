@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Dojo Coach",
   "version": "0.3.0",
-  "description": "Coaches Kalvium students on Dojo problems without giving them code.",
+  "description": "Coaches students on coding problems (Dojo, LeetCode, HackerRank) without giving them code.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -17,6 +17,9 @@
   ],
   "host_permissions": [
     "https://kalvium.community/*",
+    "https://leetcode.com/*",
+    "https://www.hackerrank.com/*",
+    "https://*.supabase.co/*",
     "http://localhost:8000/*",
     "https://*.onrender.com/*"
   ],
@@ -37,7 +40,9 @@
   "content_scripts": [
     {
       "matches": [
-        "https://kalvium.community/*"
+        "https://kalvium.community/*",
+        "https://leetcode.com/*",
+        "https://www.hackerrank.com/*"
       ],
       "js": [
         "content-main.js"
@@ -47,7 +52,9 @@
     },
     {
       "matches": [
-        "https://kalvium.community/*"
+        "https://kalvium.community/*",
+        "https://leetcode.com/*",
+        "https://www.hackerrank.com/*"
       ],
       "js": [
         "content-isolated.js"
@@ -65,7 +72,9 @@
         "icons/*"
       ],
       "matches": [
-        "https://kalvium.community/*"
+        "https://kalvium.community/*",
+        "https://leetcode.com/*",
+        "https://www.hackerrank.com/*"
       ]
     }
   ]

@@ -5,10 +5,14 @@ export function DueCards({ items }: { items: ResolveRecord[] }) {
   return (
     <>
       {items.map((r) => (
-        <div key={r.id} className="resolve-card due">
-          <p className="resolve-title">Ready for a cold re-solve</p>
-          <p>{r.title}</p>
-          <p className="muted small">Open it on Dojo and solve it on your own. The coach stays off until you run the tests.</p>
+        <div
+          key={r.id}
+          className="resolve-banner"
+          title="Open it on Dojo and solve it on your own. The coach stays off until you run the tests."
+        >
+          <span className="resolve-banner-icon" aria-hidden="true">↻</span>
+          <span className="resolve-banner-label">Re-solve ready</span>
+          <span className="resolve-banner-title">{r.title}</span>
         </div>
       ))}
     </>

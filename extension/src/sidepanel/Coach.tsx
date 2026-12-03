@@ -11,7 +11,7 @@ import {
 } from './api';
 import { buildTeachPrompt } from '../shared/teachPrompt';
 import { loadThread, saveThread, toSaved, type Entry, type Thread } from '../shared/thread';
-import { attemptTrail, buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
+import { buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
 
 const CATEGORY_LABELS: Record<Category, string> = {
   approach: 'Approach',
@@ -136,11 +136,9 @@ export function Coach({
   const failing = !!result && result.passed < result.total;
   const atMaxLevel = !!thread && thread.level >= MAX_LEVEL;
 
-  const trail = attemptTrail(memory);
 
   return (
     <section className="coach">
-      {trail && <p className="trail">{trail}</p>}
       <div className="actions">
         <button
           type="button"
@@ -154,7 +152,7 @@ export function Coach({
           type="button"
           className={failing ? 'primary danger' : ''}
           disabled={loading || locked || !hasChallenge || !result}
-          title={result ? undefined : 'Run the tests on Dojo first'}
+          title={result ? undefined : 'Run the tests on Dojo to unlock this'}
           onClick={() => start({ endpoint: '/diagnose', mode: 'debug', level: 1 })}
         >
           Why did it fail?
@@ -162,13 +160,15 @@ export function Coach({
       </div>
 
       <div className="teach">
-        <button type="button" disabled={locked || !hasChallenge} onClick={() => void copyPrompt()}>
-          {copied ? 'Copied' : 'Copy prompt for my AI'}
+        <button
+          type="button"
+          className="ghost"
+          disabled={locked || !hasChallenge}
+          onClick={() => void copyPrompt()}
+          title="Copies a tutoring prompt for ChatGPT, Gemini or any AI. It's a better way to use AI, not a lock: if you ask it for the answer, it may give in."
+        >
+          <span aria-hidden="true">⧉</span> {copied ? 'Copied' : 'Copy prompt for my AI'}
         </button>
-        <p className="muted small">
-          Works in any AI assistant. It's a better way to use AI, not a lock: if you ask it for the answer, it may give
-          in.
-        </p>
         {manualPrompt && (
           <>
             <p className="muted small">Couldn't copy automatically: select and copy this text.</p>
@@ -182,13 +182,7 @@ export function Coach({
       )}
 
       {entries.length === 0 && !loading && !error && !locked && (
-        <div className="empty">
-          <p className="empty-title">Stuck? Ask me.</p>
-          <p className="muted">
-            I'll point you in the right direction, one step at a time. I'll never write the code for you.
-          </p>
-          {!result && <p className="muted small">Run the tests on Dojo to unlock "Why did it fail?".</p>}
-        </div>
+        <p className="empty">Ask for a hint. I'll guide you, never write the code.</p>
       )}
 
       <div className="thread">
@@ -212,16 +206,8 @@ export function Coach({
 
       {thread && entries.length > 0 && !locked && (
         <div className="followup">
-          {atMaxLevel ? (
+          {atMaxLevel && (
             <p className="try-yourself">That's all the help I'll give on this one. Try it yourself now, you've got this.</p>
-          ) : (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void ask({ ...thread, level: thread.level + 1 })}
-            >
-              Next hint
-            </button>
           )}
           <form
             className="reply-form"
@@ -244,9 +230,20 @@ export function Coach({
               maxLength={2000}
               disabled={loading}
             />
-            <button type="submit" className="primary" disabled={loading || !draft.trim()}>
-              Send
-            </button>
+            <div className="reply-actions">
+              {!atMaxLevel && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void ask({ ...thread, level: thread.level + 1 })}
+                >
+                  Next hint
+                </button>
+              )}
+              <button type="submit" className="primary" disabled={loading || !draft.trim()}>
+                Send
+              </button>
+            </div>
           </form>
         </div>
       )}

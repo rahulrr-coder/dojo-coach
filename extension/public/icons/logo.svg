@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <!-- Speech-bubble D: the bowl is a chat bubble with a tail at the bottom left; the spark is the "aha". -->
+  <path fill="url(#g)" fill-rule="evenodd" d="M36 12 H62 A50 50 0 0 1 62 112 H40 L14 124 L22 104 V26 Q22 12 36 12 Z M46 36 V88 H62 A26 26 0 0 0 62 36 Z"/>
+  <path fill="#ffd166" d="M62 46 L66 58 L78 62 L66 66 L62 78 L58 66 L46 62 L58 58 Z"/>
+</svg>

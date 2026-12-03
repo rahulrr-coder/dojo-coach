@@ -4,7 +4,7 @@ import { Coach } from './Coach';
 import { useChallengeMemory } from './useMemory';
 import { useResolve, type ResolveState } from './useResolve';
 import { ComparisonCard, DueCards } from './ResolveCards';
-import type { ChallengeMemory } from '../shared/memory';
+import { attemptTrail, type ChallengeMemory } from '../shared/memory';
 import type { DebugDump, DojoSnapshot, PanelMessage } from '../shared/messages';
 import { LANGUAGE_LABELS } from '../shared/language';
 import './styles.css';
@@ -63,7 +63,7 @@ export function App() {
 
   return (
     <main>
-      <Header snapshot={status === 'ready' ? snapshot : null} />
+      <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null} />
       {status === 'loading' && <p className="muted">Connecting to the Dojo tab…</p>}
       {status === 'not-connected' && (
         <p className="muted">
@@ -93,15 +93,27 @@ export function App() {
   );
 }
 
-function Header({ snapshot }: { snapshot: DojoSnapshot | null }) {
+function Header({ snapshot, memory }: { snapshot: DojoSnapshot | null; memory: ChallengeMemory | null }) {
   const challenge = snapshot?.challenge ?? null;
   // title is "Challenge #N: <first sentence>"; the label is shown separately.
   const summary = challenge ? challenge.title.replace(challenge.label, '').replace(/^[\s:.-]+/, '') : '';
+  // "Attempts: 0/15 → 3/15" → "0/15 → 3/15": shown next to the chip as a quiet trail.
+  const trail = attemptTrail(memory).replace(/^Attempts:\s*/, '');
   return (
     <header className="header">
       <div className="header-top">
-        <h1>Dojo Coach</h1>
-        {snapshot && <TestChip snapshot={snapshot} />}
+        <h1 className="brand">
+          <img src="icons/logo.svg" alt="" width={22} height={22} />
+          Dojo Coach
+        </h1>
+        <div className="header-status">
+          {trail && (
+            <span className="header-trail" title={`Attempts: ${trail}`}>
+              {trail}
+            </span>
+          )}
+          {snapshot && <TestChip snapshot={snapshot} />}
+        </div>
       </div>
       {challenge && (
         <div className="challenge-line">
@@ -236,8 +248,18 @@ function SnapshotView({
             <pre>{failingCase.input || ' '}</pre>
             <h3>Expected output</h3>
             <pre>{failingCase.expectedOutput || ' '}</pre>
-            <h3>Your output</h3>
-            <pre>{failingCase.output || ' '}</pre>
+            {failingCase.compilerMessage && (
+              <>
+                <h3>Compiler message</h3>
+                <pre>{failingCase.compilerMessage}</pre>
+              </>
+            )}
+            {(failingCase.output || !failingCase.compilerMessage) && (
+              <>
+                <h3>Your output</h3>
+                <pre>{failingCase.output || ' '}</pre>
+              </>
+            )}
           </div>
         </details>
       )}

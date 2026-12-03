@@ -20,6 +20,9 @@ import { initialOf, SKILL_LABELS, type Profile as ProfileData } from '../shared/
 import { useProfile, useSession } from './useProfile';
 import { SkillPicker } from './SkillPicker';
 import { Profile } from './Profile';
+import { Mark } from './Mark';
+import { SkinContext, useApplySkin, writeSkinOverride } from './useSkin';
+import { nextOverride, overrideLabel, type Skin, type SkinOverride } from '../shared/skins';
 import { StartOver } from './StartOver';
 import './styles.css';
 
@@ -41,6 +44,8 @@ export function App() {
   const [screen, setScreen] = useState<'coach' | 'profile'>('coach');
   const [profile, updateProfile] = useProfile();
   const session = useSession();
+  // One theme per site, picked from the page (the demo switcher can override it).
+  const { skin, override } = useApplySkin(snapshot?.site);
   const sig = snapshot ? failureSignature(snapshot) : '';
   const pillSig = useRef('');
   const mainRef = useRef<HTMLElement | null>(null);
@@ -167,7 +172,7 @@ export function App() {
   if (view === 'pill' && overlay) {
     return (
       <div className="turn-pill">
-        <img src="icons/logo.svg" alt="" width={28} height={28} />
+        <Mark size={28} />
         <div className="turn-text">
           <strong>Your turn</strong>
           <span>Fix it, then Run Tests. I'm watching.</span>
@@ -188,6 +193,7 @@ export function App() {
       : '';
 
   return (
+    <SkinContext.Provider value={skin}>
     <main ref={mainRef}>
       {view === 'pill' && (
         <div className="turn-banner">
@@ -202,6 +208,8 @@ export function App() {
       <div className={busy ? 'hairline busy' : 'hairline'} aria-hidden="true" />
       <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null}
         profile={profile}
+        skin={skin}
+        override={override}
         onProfile={() => setScreen((s) => (s === 'profile' ? 'coach' : 'profile'))}
         onMinimise={() => setView('pill')}
         wide={wide}
@@ -229,7 +237,7 @@ export function App() {
       )}
       {isDojo && <DueCards items={resolve.dueOthers} />}
       {ready && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
-      {ready && snapshot.languageSupported === false && <p className="notice">{unsupportedLanguageNote()}</p>}
+      {ready && snapshot.languageSupported === false && <p className="notice">{unsupportedLanguageNote(skin.name)}</p>}
       {ready && !win && snapshot.languageSupported !== false && (
         <Coach
           key={`${snapshot.challengeKey}#${fresh}`}
@@ -255,6 +263,7 @@ export function App() {
         </>
       )}
     </main>
+    </SkinContext.Provider>
   );
 }
 
@@ -262,6 +271,8 @@ function Header({
   snapshot,
   memory,
   profile,
+  skin,
+  override,
   onProfile,
   onMinimise,
   onClose,
@@ -271,6 +282,8 @@ function Header({
   snapshot: DojoSnapshot | null;
   memory: ChallengeMemory | null;
   profile: ProfileData | null;
+  skin: Skin;
+  override: SkinOverride;
   onProfile: () => void;
   onMinimise: () => void;
   onClose: () => void;
@@ -284,10 +297,20 @@ function Header({
     <header className="header">
       <div className="header-top">
         <h1 className="brand">
-          <img src="icons/logo.svg" alt="" width={22} height={22} />
-          Dojo Coach
+          <Mark size={22} />
+          {skin.name}
         </h1>
         <div className="header-status">
+          {DEFAULT_DEMO_MODE && (
+            <button
+              type="button"
+              className="skin-chip"
+              title="Demo: cycle the skin (Dojo, LeetCode, HackerRank, Auto)"
+              onClick={() => void writeSkinOverride(nextOverride(override))}
+            >
+              {overrideLabel(override)} ▾
+            </button>
+          )}
           {snapshot && <TestChip snapshot={snapshot} />}
           <button
             type="button"

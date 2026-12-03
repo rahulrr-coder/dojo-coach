@@ -7,7 +7,7 @@ function fakePage() {
   let root: FakeEl | null = null; // whatever currently sits at #dojo-coach-root
   class FakeEl {
     id = '';
-    style: Record<string, string> = {};
+    style: Record<string, unknown> = { setProperty() {} };
     classList = { add() {}, remove() {}, toggle() {} };
     append(...children: FakeEl[]) {
       for (const c of children) if (c.id === ROOT_ID) root = c;
@@ -28,6 +28,7 @@ function fakePage() {
   vi.stubGlobal('document', {
     documentElement,
     createElement: () => new FakeEl(),
+    createElementNS: () => new FakeEl(),
     getElementById: () => root,
     querySelector: () => new FakeEl(),
     querySelectorAll: () => [],

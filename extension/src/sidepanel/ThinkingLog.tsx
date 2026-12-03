@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { prefersReducedMotion } from './useTypewriter';
+import { useSkin } from './useSkin';
 
 const STEP_MS = 280; // one line per 280 ms while waiting
 const CATCH_UP_MS = 80; // once the reply is in, the rest at 80 ms each
@@ -18,6 +19,7 @@ export const WAIT_PHASES = [
 // Collapses to "▸ thought for X.Xs · N steps" (click to expand).
 export function ThinkingLog({ steps, done, seconds }: { steps: string[]; done: boolean; seconds: number }) {
   const reduced = prefersReducedMotion();
+  const skin = useSkin();
   const [shown, setShown] = useState(reduced ? steps.length : 0);
   const [checked, setChecked] = useState(reduced && done);
   const [collapsed, setCollapsed] = useState(reduced && done);
@@ -59,7 +61,7 @@ export function ThinkingLog({ steps, done, seconds }: { steps: string[]; done: b
 
   return (
     <div className="think-log" role="status" aria-live="polite" aria-label="What the coach is looking at">
-      <div className="think-head">$ coach think</div>
+      <div className="think-head">$ {skin.logPrompt} think</div>
       {steps.slice(0, shown).map((s, i) => (
         <div key={i} className="think-line">
           › {s}

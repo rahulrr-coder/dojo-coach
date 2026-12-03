@@ -1,3 +1,4 @@
+import { isFailing } from '../shared/skill';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { failureSignature, isStale, nextFor } from '../shared/nextStep';
 import type { DojoSnapshot } from '../shared/messages';
@@ -154,7 +155,7 @@ export function Coach({
 
   const hasChallenge = !!snapshot.challenge;
   const result = snapshot.testResult;
-  const failing = !!result && result.passed < result.total;
+  const failing = isFailing(result);
   const stale = failing && isStale(runCode.current.code, snapshot.code);
   const freshFailure = failing && !stale;
 

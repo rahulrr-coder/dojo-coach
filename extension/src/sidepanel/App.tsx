@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { BUILD_ID } from '../shared/build';
+import { BUILD_ID, BUILD_LABEL } from '../shared/build';
 import { Coach } from './Coach';
 import { WinCard } from './WinCard';
 import { failureSignature } from '../shared/nextStep';
-import { showWin } from '../shared/skill';
+import { allPassed, showWin } from '../shared/skill';
 import { DEFAULT_DEMO_MODE, firstDelay, timeUntil } from '../shared/resolve';
 import { useChallengeMemory } from './useMemory';
 import { useResolve } from './useResolve';
@@ -183,9 +183,8 @@ export function App() {
       )}
       {status === 'ready' && snapshot && snapshot.build !== BUILD_ID && (
         <p className="warning">
-          This tab is running an older Dojo Coach build, so results may be wrong. Open{' '}
-          <code>chrome://extensions</code> and click reload on Dojo Coach; open Dojo tabs update
-          automatically.
+          This Dojo tab is still running an older Dojo Coach build, so results may be wrong.
+          Reload the Dojo page once to use {BUILD_LABEL}.
         </p>
       )}
       <DueCards items={resolve.dueOthers} />
@@ -263,10 +262,10 @@ function Header({
 function TestChip({ snapshot }: { snapshot: DojoSnapshot }) {
   const result = snapshot.testResult;
   if (!result) return <span className="chip chip-none">Not run</span>;
-  const allPassed = result.total > 0 && result.passed === result.total;
+  const solved = allPassed(result);
   return (
-    <span className={allPassed ? 'chip chip-pass' : 'chip chip-fail'} title="Tests passed">
-      {result.passed}/{result.total}
+    <span className={solved ? 'chip chip-pass' : 'chip chip-fail'} title={result.checksFailed ? 'Tests pass, but a required check failed' : 'Tests passed'}>
+      {result.passed}/{result.total}{result.checksFailed ? ' ✕' : ''}
     </span>
   );
 }

@@ -60,6 +60,8 @@ iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; bac
 /* locked (nothing tried yet): quiet icon */
 .dc-icon.quiet > button { opacity: .75; }
 .dc-icon.quiet > button::after, .dc-icon.quiet .dot { display: none; }
+.dc-icon.wake > button { animation: icon-wake 1.2s cubic-bezier(.2,.8,.2,1) both; box-shadow: 0 0 0 6px rgba(240,184,71,.35), 0 6px 24px rgba(0,0,0,.4); }
+@keyframes icon-wake { 0% { transform: scale(1); } 20% { transform: scale(1.35); } 40% { transform: scale(.92); } 60% { transform: scale(1.15); } 100% { transform: none; } }
 @keyframes icon-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 @keyframes icon-ring { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.5); } }
 @media (prefers-reduced-motion: reduce) {
@@ -101,6 +103,13 @@ const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: redu
 
 export function setCoachState(next: { locked: boolean; failedRun: string }): void {
   if (next.locked === coach.locked && next.failedRun === coach.failedRun) return;
+  // Unlocking (own code run for the first time): a short bounce so the icon gets noticed.
+  if (coach.locked && !next.locked && icon && !reducedMotion()) {
+    icon.classList.remove('wake');
+    void icon.offsetWidth; // restart the animation
+    icon.classList.add('wake');
+    window.setTimeout(() => icon?.classList.remove('wake'), 1300);
+  }
   coach = next;
   scheduleReposition();
 }

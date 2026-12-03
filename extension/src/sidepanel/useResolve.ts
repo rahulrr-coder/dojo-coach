@@ -1,3 +1,4 @@
+import { allPassed } from '../shared/skill';
 import { useEffect, useRef, useState } from 'react';
 import type { DojoSnapshot } from '../shared/messages';
 import type { ChallengeMemory } from '../shared/memory';
@@ -74,7 +75,7 @@ export function useResolve(snapshot: DojoSnapshot | null, memory: ChallengeMemor
   // While a re-solve is due, the next test run settles it. A result already on the
   // page when the lock starts is ignored until it changes or the page clears it.
   const result = snapshot?.testResult ?? null;
-  const sig = result ? `${result.passed}/${result.total}` : '';
+  const sig = result ? `${result.passed}/${result.total}${result.checksFailed ? '!' : ''}` : '';
   useEffect(() => {
     if (!active || !current) {
       watch.current = null;
@@ -89,7 +90,7 @@ export function useResolve(snapshot: DojoSnapshot | null, memory: ChallengeMemor
     if (w.armed || sig !== w.baseline) {
       w.armed = false;
       w.baseline = sig;
-      void saveResolve(applyRun(current, !!result && result.passed === result.total, Date.now(), demo));
+      void saveResolve(applyRun(current, allPassed(result), Date.now(), demo));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, id, sig]);

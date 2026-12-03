@@ -26,11 +26,12 @@ export function useChallengeMemory(snapshot: DojoSnapshot | null): ChallengeMemo
 
   const passed = snapshot?.testResult?.passed;
   const total = snapshot?.testResult?.total;
+  const checks = !!snapshot?.testResult?.checksFailed;
   useEffect(() => {
     // Only a changed passed/total produces a new attempt (see withTestRun).
     if (snapshot && id && passed !== undefined) void recordTestRun(snapshot);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, passed, total]);
+  }, [id, passed, total, checks]);
 
   return memory;
 }

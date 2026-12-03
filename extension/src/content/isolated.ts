@@ -19,7 +19,7 @@ import {
 } from '../shared/messages';
 import { BUILD_ID } from '../shared/build';
 import { initOverlay, isInsideOverlay, setCoachState, syncOverlay, toggleOverlay } from './overlay';
-import { attemptKey, fromSaved, isEdited, observe, type AttemptState } from '../shared/attempt';
+import { attemptKey, fromSaved, isEdited, isUnlocked, observe, type AttemptState } from '../shared/attempt';
 import { isWorkoutPath } from '../shared/paths';
 import { languageFromPath, LANGUAGE_LABELS, looksLikeError, normalizeLanguage, type Language } from '../shared/language';
 import type { ScanInfo } from './scan';
@@ -36,6 +36,8 @@ import {
 const EDITOR_SELECTOR = '.monaco-editor';
 const LABEL_RE = /^Challenge #\d+/;
 const TEST_RESULT_RE = /You have passed\s*(\d+)\s*\/\s*(\d+)\s*tests?/i;
+// Dojo's extra checks (banned functions and the like) can fail even when every test passes.
+const CHECKS_FAILED_RE = /didn[’'`]?t pass all (?:of )?the required checks/i;
 const HIDDEN_CASE_TEXT = 'This is a hidden test case';
 
 const DEBOUNCE_MS = 300;
@@ -207,8 +209,20 @@ function readTestResult(): TestResult | null {
     passed: Number(match[1]),
     total: Number(match[2]),
     text: match[0],
+    checksFailed: readChecksFailed(),
     selectedCase: readSelectedCase(),
   };
+}
+
+// Dojo's "Your code didn't pass all the required checks" line (with any reason next to it), or ''.
+function readChecksFailed(): string {
+  const node = findText((t) => CHECKS_FAILED_RE.test(t));
+  if (!node) return '';
+  const own = node.parentElement?.textContent ?? '';
+  const block = node.parentElement?.parentElement?.textContent ?? '';
+  // The surrounding block may name the banned function; use it only if it stays short.
+  const text = block.length <= 300 && !TEST_RESULT_RE.test(block) ? block : own;
+  return text.replace(/\s+/g, ' ').trim();
 }
 
 // Monaco's language id first, then the workout URL (/dojo/workout/java), else Python.
@@ -229,7 +243,7 @@ function buildSnapshot(): DojoSnapshot {
     code,
     language,
     testResult: readTestResult(),
-    attempt: { edited: isEdited(attempt, code, language), unlocked: attempt?.unlocked ?? false },
+    attempt: { edited: isEdited(attempt, code, language), unlocked: isUnlocked(attempt, code, language) },
     openedHints: readOpenedHints(challenge?.id ?? ''),
     updatedAt: Date.now(),
   };
@@ -265,16 +279,18 @@ function trackAttempt(): void {
 
   const match = document.body.textContent?.match(TEST_RESULT_RE);
   const running = !!match && Number(match[2]) === 0;
-  const score = match && !running ? `${match[1]}/${match[2]}` : '';
+  const checksFailed = !running && !!document.body.textContent?.match(CHECKS_FAILED_RE);
+  const score = match && !running ? `${match[1]}/${match[2]}${checksFailed ? '!' : ''}` : '';
   const state = observe(before, { code, language, running, score, now: Date.now() });
   attempts.set(key, state);
   if (state.starter !== before.starter || state.unlocked !== before.unlocked) {
     void chrome.storage.local.set({ [key]: { starter: state.starter, unlocked: state.unlocked } });
   }
 
-  const failing = !!match && !running && Number(match[1]) < Number(match[2]);
-  setCoachState({ locked: !state.unlocked, failedRun: state.unlocked && failing && state.runs ? `${key}#${state.runs}` : '' });
-  const status = `${key}|${isEdited(state, code, language)}|${state.unlocked}`;
+  const failing = !!match && !running && (Number(match[1]) < Number(match[2]) || checksFailed);
+  const open = isUnlocked(state, code, language);
+  setCoachState({ locked: !open, failedRun: open && failing && state.runs ? `${key}#${state.runs}` : '' });
+  const status = `${key}|${isEdited(state, code, language)}|${open}`;
   if (status !== lastAttemptStatus) {
     lastAttemptStatus = status;
     scheduleSend();
@@ -374,7 +390,9 @@ function scanInfo(): ScanInfo {
         ? 'hidden case'
         : sc && looksLikeError(sc.output)
           ? 'runtime error'
-          : r.passed === r.total
+          : r.checksFailed
+            ? 'required check failed'
+            : r.passed === r.total
             ? 'all passing'
             : 'wrong output';
     facts.push(`› tests ${r.passed}/${r.total} · ${kind}`);

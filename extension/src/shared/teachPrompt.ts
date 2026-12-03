@@ -74,6 +74,7 @@ export function buildTeachPrompt(snapshot: DojoSnapshot, memory: ChallengeMemory
 
     if (result) {
       const lines = [`Tests passed: ${result.passed}/${result.total}`];
+      if (result.checksFailed) lines.push(`Dojo also says: ${result.checksFailed}`);
       if (shown && shown.output.trim() !== shown.expectedOutput.trim()) {
         lines.push(
           `Failing case input: ${clip(shown.input, cap(120))}`,

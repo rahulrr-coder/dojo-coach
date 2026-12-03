@@ -1,6 +1,6 @@
 // The sweep: a faint gold grid, a red→gold band, corner brackets that lock onto the problem,
 // the editor and the test result, and a small terminal box listing what was read.
-// Drawn inside the overlay's shadow root. Total ≤ 1.5 s. See docs/REDESIGN.md V7.
+// Drawn inside the overlay's shadow root. Total 2.3 s. See docs/REDESIGN.md V7.
 
 export interface ScanRegions {
   problem: Element | null;
@@ -14,48 +14,52 @@ export interface ScanInfo {
   facts: string[]; // real values from the current snapshot, ending with "✓ ready"
 }
 
-export const SCAN_MS = 1400;
+export const SCAN_MS = 2300;
 
 const CSS = `
 .scan { position: fixed; inset: 0; z-index: 2147482999; pointer-events: none; overflow: hidden;
-  background: rgba(14,13,19,.20); animation: dim 1.4s ease both; }
+  background: rgba(14,13,19,.48); animation: dim 2.3s ease both; }
 .grid {
-  position: absolute; inset: 0; opacity: 0; animation: grid 1.4s ease both;
-  background-image: linear-gradient(rgba(240,184,71,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(240,184,71,.16) 1px, transparent 1px);
+  position: absolute; inset: 0; opacity: 0; animation: grid 2.3s ease both;
+  background-image: linear-gradient(rgba(240,184,71,.26) 1px, transparent 1px), linear-gradient(90deg, rgba(240,184,71,.26) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 .band {
-  position: absolute; top: 0; bottom: 0; left: 0; width: 260px;
-  background: linear-gradient(90deg, rgba(239,56,55,0), rgba(239,56,55,.18) 60%, rgba(240,184,71,.42) 97%, #F0B847);
-  box-shadow: 10px 0 36px rgba(240,184,71,.45);
-  animation: sweep 1.15s cubic-bezier(.45,0,.2,1) both;
+  position: absolute; top: 0; bottom: 0; left: 0; width: 420px;
+  background: linear-gradient(90deg, rgba(239,56,55,0), rgba(239,56,55,.30) 55%, rgba(240,184,71,.65) 96%, #FFD77A);
+  box-shadow: 14px 0 60px 8px rgba(240,184,71,.65);
+  animation: sweep 1.6s cubic-bezier(.45,0,.2,1) both;
 }
-.box { position: absolute; opacity: 0; animation: show 1ms linear both; animation-delay: var(--d); }
-.box i { position: absolute; width: 22px; height: 22px; border: 0 solid #F0B847;
-  filter: drop-shadow(0 0 6px rgba(240,184,71,.7)); animation: snap 420ms cubic-bezier(.2,.9,.25,1.15) both; animation-delay: var(--d); }
-.box i:nth-child(1) { top: -4px; left: -4px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 8px; --x: -14px; --y: -14px; }
-.box i:nth-child(2) { top: -4px; right: -4px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 8px; --x: 14px; --y: -14px; }
-.box i:nth-child(3) { bottom: -4px; left: -4px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 8px; --x: -14px; --y: 14px; }
-.box i:nth-child(4) { bottom: -4px; right: -4px; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 8px; --x: 14px; --y: 14px; }
-.box b { position: absolute; top: 10px; left: 12px; padding: 4px 8px; border-radius: 6px; background: #F0B847; color: #0E0D13;
-  font: 600 11px/1 'JetBrains Mono', ui-monospace, Menlo, monospace; letter-spacing: .06em;
-  animation: rise 260ms ease-out both; animation-delay: calc(var(--d) + 120ms); }
+.box { position: absolute; opacity: 0; border-radius: 10px; animation: box 1ms linear both; animation-delay: var(--d);
+  background: rgba(240,184,71,.07); outline: 1px solid rgba(240,184,71,.45); }
+.box.alert { background: rgba(239,56,55,.08); outline-color: rgba(239,56,55,.55); }
+.box i { position: absolute; width: 32px; height: 32px; border: 0 solid #F0B847;
+  filter: drop-shadow(0 0 10px rgba(240,184,71,.9)); animation: snap 480ms cubic-bezier(.2,.9,.25,1.15) both; animation-delay: var(--d); }
+.box.alert i { border-color: #FF5A59; filter: drop-shadow(0 0 10px rgba(239,56,55,.9)); }
+.box i:nth-child(1) { top: -5px; left: -5px; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 10px; --x: -20px; --y: -20px; }
+.box i:nth-child(2) { top: -5px; right: -5px; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 10px; --x: 20px; --y: -20px; }
+.box i:nth-child(3) { bottom: -5px; left: -5px; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 10px; --x: -20px; --y: 20px; }
+.box i:nth-child(4) { bottom: -5px; right: -5px; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 10px; --x: 20px; --y: 20px; }
+.box b { position: absolute; top: 12px; left: 14px; padding: 6px 11px; border-radius: 8px; background: #F0B847; color: #0E0D13;
+  font: 700 13px/1 'JetBrains Mono', ui-monospace, Menlo, monospace; letter-spacing: .08em;
+  box-shadow: 0 6px 20px rgba(0,0,0,.35);
+  animation: rise 300ms ease-out both; animation-delay: calc(var(--d) + 140ms); }
 .box.alert b { background: #EF3837; color: #fff; }
 .log {
-  position: absolute; right: 24px; bottom: 24px; min-width: 300px; padding: 12px 16px; border-radius: 14px;
-  background: rgba(14,13,19,.9); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 20px 50px rgba(14,13,19,.4);
-  font: 500 12px/1.9 'JetBrains Mono', ui-monospace, Menlo, monospace; color: #C9C5D3;
-  animation: rise 220ms ease-out both;
+  position: absolute; right: 28px; bottom: 28px; min-width: 360px; padding: 16px 20px; border-radius: 16px;
+  background: rgba(14,13,19,.96); border: 1px solid rgba(240,184,71,.35); box-shadow: 0 24px 60px rgba(14,13,19,.55);
+  font: 500 14px/1.9 'JetBrains Mono', ui-monospace, Menlo, monospace; color: #DAD6E3;
+  animation: rise 240ms ease-out both;
 }
-.log .head { color: #F0B847; }
-.log div { opacity: 0; animation: rise 160ms ease-out both; animation-delay: calc(200ms + var(--i) * 170ms); }
-.log .ok { color: #3DD68C; }
-@keyframes dim { 0% { opacity: 0; } 15%, 85% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes grid { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes sweep { from { transform: translateX(-260px); } to { transform: translateX(100vw); } }
-@keyframes show { to { opacity: 1; } }
-@keyframes snap { from { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.6); } to { opacity: 1; transform: none; } }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.log .head { color: #F0B847; font-weight: 700; }
+.log div { opacity: 0; animation: rise 180ms ease-out both; animation-delay: calc(250ms + var(--i) * 260ms); }
+.log .ok { color: #3DD68C; font-weight: 700; }
+@keyframes dim { 0% { opacity: 0; } 10%, 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes grid { 0% { opacity: 0; } 20% { opacity: 1; } 85% { opacity: .6; } 100% { opacity: 0; } }
+@keyframes sweep { from { transform: translateX(-420px); } to { transform: translateX(100vw); } }
+@keyframes box { to { opacity: 1; } }
+@keyframes snap { from { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.8); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 `;
 
 const LABELS: Array<[keyof ScanRegions, string]> = [
@@ -66,7 +70,7 @@ const LABELS: Array<[keyof ScanRegions, string]> = [
 
 export const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-// Draws the sweep and resolves when it is done (≤ 1.5 s). Skipped under reduced motion.
+// Draws the sweep and resolves when it is done (2.3 s). Skipped under reduced motion.
 export function runScan(root: ShadowRoot, info: ScanInfo): Promise<void> {
   if (reducedMotion()) return Promise.resolve();
   const layer = document.createElement('div');
@@ -88,7 +92,7 @@ export function runScan(root: ShadowRoot, info: ScanInfo): Promise<void> {
     if (r.width < 40 || r.height < 24) continue;
     const box = document.createElement('div');
     box.className = 'box';
-    box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--d:${200 + n * 170}ms`;
+    box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--d:${300 + n * 300}ms`;
     if (key === 'tests') box.classList.add('alert');
     const tag = document.createElement('b');
     tag.textContent = label;

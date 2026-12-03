@@ -40,6 +40,9 @@ export interface TestResult {
   passed: number;
   total: number;
   text: string;
+  // Dojo's "didn't pass all the required checks" text (e.g. a banned function), '' when none.
+  // Such a run is NOT solved even when passed === total.
+  checksFailed?: string;
   selectedCase: TestCase | null; // the test-case tab currently shown
 }
 

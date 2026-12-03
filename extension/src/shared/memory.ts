@@ -12,6 +12,7 @@ export interface Attempt {
   passed: number;
   total: number;
   codeSnippet: string; // first SNIPPET_CHARS of the code at that run
+  checksFailed?: boolean; // Dojo's required checks failed (e.g. a banned function)
   category?: string; // diagnosis category if one was asked
 }
 
@@ -73,14 +74,17 @@ export function withTestRun(
   total: number,
   code: string,
   now = Date.now(),
+  checksFailed = false,
 ): ChallengeMemory {
   const last = m.attempts[m.attempts.length - 1];
-  if (last && last.passed === passed && last.total === total) return m;
-  const attempts = [...m.attempts, { at: now, passed, total, codeSnippet: code.slice(0, SNIPPET_CHARS) }];
+  if (last && last.passed === passed && last.total === total && !!last.checksFailed === checksFailed) return m;
+  const run: Attempt = { at: now, passed, total, codeSnippet: code.slice(0, SNIPPET_CHARS) };
+  if (checksFailed) run.checksFailed = true;
+  const attempts = [...m.attempts, run];
   return {
     ...m,
     attempts: attempts.slice(-MAX_ATTEMPTS),
-    solvedAt: m.solvedAt ?? (total > 0 && passed === total ? now : undefined),
+    solvedAt: m.solvedAt ?? (total > 0 && passed === total && !checksFailed ? now : undefined),
   };
 }
 
@@ -104,7 +108,7 @@ export function withReply(m: ChallengeMemory, text: string, now = Date.now()): C
 // "Attempts: 1/15 → 12/15 → 14/15", or '' before any test run.
 export function attemptTrail(m: ChallengeMemory | null): string {
   if (!m || m.attempts.length === 0) return '';
-  return `Attempts: ${m.attempts.map((a) => `${a.passed}/${a.total}`).join(' → ')}`;
+  return `Attempts: ${m.attempts.map((a) => `${a.passed}/${a.total}${a.checksFailed ? ' (check failed)' : ''}`).join(' → ')}`;
 }
 
 const clip = (text: string, max: number) => {
@@ -176,7 +180,7 @@ export function recordTestRun(snapshot: DojoSnapshot): Promise<ChallengeMemory |
   const ref = refOf(snapshot);
   const result = snapshot.testResult;
   if (!ref || !result) return Promise.resolve(null);
-  return update(ref, (m) => withTestRun(m, result.passed, result.total, snapshot.code ?? ''));
+  return update(ref, (m) => withTestRun(m, result.passed, result.total, snapshot.code ?? '', Date.now(), !!result.checksFailed));
 }
 
 export function recordHint(ref: ChallengeRef, hint: Omit<HintRecord, 'at'>): Promise<ChallengeMemory> {

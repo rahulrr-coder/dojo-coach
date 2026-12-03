@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { buildDefines } from './buildInfo';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
@@ -16,7 +17,7 @@ export default defineConfig(({ mode }) => {
   if (!target) throw new Error(`Unknown content script mode "${mode}"`);
   return {
     publicDir: false,
-    define: { __BUILD_ID__: JSON.stringify(process.env.BUILD_ID ?? 'dev') },
+    define: buildDefines,
     build: {
       outDir: 'dist',
       emptyOutDir: false,

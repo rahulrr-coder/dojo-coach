@@ -4,13 +4,10 @@ import type { ChallengeMemory } from '../shared/memory';
 import {
   applyRun,
   DEFAULT_DEMO_MODE,
-  DEMO_KEY,
   isDue,
   loadAllResolves,
-  loadDemoMode,
   newRecord,
   RESOLVE_PREFIX,
-  saveDemoMode,
   saveResolve,
   shouldSchedule,
   type ResolveRecord,
@@ -20,8 +17,7 @@ const TICK_MS = 5000; // so a challenge becoming due shows up while the panel is
 
 export interface ResolveState {
   now: number;
-  demo: boolean;
-  setDemo: (on: boolean) => void;
+  demo: boolean; // set at build time with VITE_DEMO_MODE
   dueOthers: ResolveRecord[]; // due challenges other than the open one
   current: ResolveRecord | undefined; // record for the open challenge
   locked: boolean; // coaching is locked on the open challenge
@@ -30,22 +26,20 @@ export interface ResolveState {
 export function useResolve(snapshot: DojoSnapshot | null, memory: ChallengeMemory | null): ResolveState {
   const [records, setRecords] = useState<Record<string, ResolveRecord>>({});
   const [loaded, setLoaded] = useState(false);
-  const [demo, setDemoState] = useState(DEFAULT_DEMO_MODE);
+  const demo = DEFAULT_DEMO_MODE;
   const [now, setNow] = useState(Date.now());
   const scheduled = useRef(new Set<string>());
   const watch = useRef<{ id: string; baseline: string; armed: boolean } | null>(null);
 
   // Load everything once, then follow storage changes.
   useEffect(() => {
-    void Promise.all([loadAllResolves(), loadDemoMode()]).then(([all, d]) => {
+    void loadAllResolves().then((all) => {
       setRecords(all);
-      setDemoState(d);
       setLoaded(true);
     });
     const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
       if (area !== 'local') return;
       for (const [key, change] of Object.entries(changes)) {
-        if (key === DEMO_KEY) setDemoState(typeof change.newValue === 'boolean' ? change.newValue : DEFAULT_DEMO_MODE);
         if (key.startsWith(RESOLVE_PREFIX)) {
           const id = key.slice(RESOLVE_PREFIX.length);
           setRecords((r) => {
@@ -107,7 +101,6 @@ export function useResolve(snapshot: DojoSnapshot | null, memory: ChallengeMemor
   return {
     now,
     demo,
-    setDemo: (on) => void saveDemoMode(on),
     dueOthers,
     current,
     locked: active,

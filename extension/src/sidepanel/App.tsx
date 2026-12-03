@@ -1,15 +1,13 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BUILD_ID } from '../shared/build';
 import { Coach } from './Coach';
 import { useChallengeMemory } from './useMemory';
-import { useResolve, type ResolveState } from './useResolve';
+import { useResolve } from './useResolve';
 import { ComparisonCard, DueCards } from './ResolveCards';
 import { attemptTrail, type ChallengeMemory } from '../shared/memory';
-import type { DebugDump, DojoSnapshot, PanelMessage } from '../shared/messages';
+import type { DojoSnapshot, PanelMessage } from '../shared/messages';
 import { LANGUAGE_LABELS } from '../shared/language';
 import './styles.css';
-
-const SHOW_DEBUG = import.meta.env.VITE_SHOW_DEBUG === 'true';
 
 type Status = 'loading' | 'ready' | 'not-connected';
 
@@ -81,14 +79,6 @@ export function App() {
       <DueCards items={resolve.dueOthers} />
       {status === 'ready' && snapshot && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
       {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} memory={memory} locked={resolve.locked} />}
-      {SHOW_DEBUG && (
-        <details className="developer">
-          <summary>Developer</summary>
-          <DemoToggle resolve={resolve} />
-          <DebugDumpButton tabId={activeTabId} />
-          {status === 'ready' && snapshot && <DeveloperInfo snapshot={snapshot} />}
-        </details>
-      )}
     </main>
   );
 }
@@ -138,51 +128,6 @@ function TestChip({ snapshot }: { snapshot: DojoSnapshot }) {
     <span className={allPassed ? 'chip chip-pass' : 'chip chip-fail'} title="Tests passed">
       {result.passed}/{result.total}
     </span>
-  );
-}
-
-// Only rendered when VITE_SHOW_DEBUG=true. Demo mode shortens the cold re-solve
-// delay from 48 hours to 2 minutes.
-function DemoToggle({ resolve }: { resolve: ResolveState }) {
-  return (
-    <label className="demo-toggle">
-      <input type="checkbox" checked={resolve.demo} onChange={(e) => resolve.setDemo(e.target.checked)} /> Demo mode (cold
-      re-solve after 2 minutes, retry after 1)
-    </label>
-  );
-}
-
-// Developer-only (VITE_SHOW_DEBUG=true). Logs the left pane and test-result HTML so the
-// text-based readers can be adjusted if Dojo's structure differs.
-function DebugDumpButton({ tabId }: { tabId: MutableRefObject<number | null> }) {
-  const [note, setNote] = useState('');
-
-  async function dump() {
-    if (tabId.current === null) return setNote('No active tab');
-    try {
-      const res = (await chrome.tabs.sendMessage(tabId.current, {
-        type: 'DOJO_DEBUG_DUMP',
-      } satisfies PanelMessage)) as DebugDump;
-      console.log('[dojo-coach] left pane outerHTML:\n', res.leftPaneHtml);
-      console.log('[dojo-coach] test result outerHTML:\n', res.testResultHtml);
-      setNote(
-        `Dumped left pane: ${res.leftPaneHtml?.length ?? 0} chars, test result: ` +
-          `${res.testResultHtml?.length ?? 0} chars. See the Dojo tab's DevTools console.`,
-      );
-    } catch {
-      setNote(
-        'No answer from the Dojo tab. Its script may be an older build: reload Dojo Coach in chrome://extensions and try again.',
-      );
-    }
-  }
-
-  return (
-    <div>
-      <button type="button" onClick={dump}>
-        Debug: dump left pane
-      </button>
-      {note && <p className="muted small">{note}</p>}
-    </div>
   );
 }
 
@@ -267,20 +212,3 @@ function SnapshotView({
   );
 }
 
-// Only rendered when VITE_SHOW_DEBUG=true.
-function DeveloperInfo({ snapshot }: { snapshot: DojoSnapshot }) {
-  return (
-    <div className="dev-info">
-      <p className="muted small">
-        Challenge ID {snapshot.challenge?.id ?? 'none'} · Updated{' '}
-        {new Date(snapshot.updatedAt).toLocaleTimeString()}
-      </p>
-      <h3>Opened Dojo hints ({snapshot.openedHints?.length ?? 0})</h3>
-      {(snapshot.openedHints ?? []).map((h, i) => (
-        <pre key={i}>{h}</pre>
-      ))}
-      <h3>Your code</h3>
-      {snapshot.code === null ? <p className="muted">Waiting for the editor…</p> : <pre>{snapshot.code || ' '}</pre>}
-    </div>
-  );
-}

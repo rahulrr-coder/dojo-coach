@@ -450,20 +450,6 @@ button:disabled {
   gap: 10px;
 }
 
-/* ---- Developer ---- */
-.developer {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--border);
-  font-size: 12px;
-}
-
-.developer summary {
-  cursor: pointer;
-  color: var(--muted);
-  margin-bottom: 8px;
-}
-
 /* ---- Cold re-solve ---- */
 .resolve-banner {
   display: flex;
@@ -534,11 +520,6 @@ button:disabled {
   border: 1px dashed var(--warn);
   border-radius: 8px;
   font-weight: 600;
-}
-
-.demo-toggle {
-  display: block;
-  margin-bottom: 8px;
 }
 
 /* ---- Teach me in my AI ---- */

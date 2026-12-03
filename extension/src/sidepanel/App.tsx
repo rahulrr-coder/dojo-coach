@@ -15,6 +15,7 @@ import { isOverlay, sendLayout } from '../shared/layout';
 import { HOST_SOURCE, type HostViewMessage, type WhoAmIMessage } from '../shared/messages';
 import { TeachFooter } from './TeachFooter';
 import { saveSolved } from '../shared/solved';
+import { StartOver } from './StartOver';
 import './styles.css';
 
 type Status = 'loading' | 'ready' | 'not-connected';
@@ -29,6 +30,7 @@ export function App() {
   const [overlayClosed, setOverlayClosed] = useState(false); // overlay hidden: don't prefetch
   const [view, setViewState] = useState<'full' | 'pill'>('full');
   const [wide, setWide] = useState(false); // overlay: the student expanded the panel
+  const [fresh, setFresh] = useState(0); // bumped by "Start over": remounts the coach empty
   const sig = snapshot ? failureSignature(snapshot) : '';
   const pillSig = useRef('');
   const mainRef = useRef<HTMLElement | null>(null);
@@ -201,6 +203,7 @@ export function App() {
       {ready && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
       {ready && !win && (
         <Coach
+          key={`${snapshot.challengeKey}#${fresh}`}
           snapshot={snapshot}
           memory={memory}
           locked={resolve.locked}
@@ -214,6 +217,9 @@ export function App() {
           <WinCard result={snapshot.testResult} memory={memory} resolveNote={resolveNote} />
           <TeachFooter snapshot={snapshot} memory={memory} locked={resolve.locked} resetKey={snapshot.challengeKey} />
         </>
+      )}
+      {ready && snapshot.challengeKey && (
+        <StartOver key={snapshot.challengeKey} id={snapshot.challengeKey} onDone={() => setFresh((n) => n + 1)} />
       )}
     </main>
   );

@@ -9,7 +9,8 @@ import type { Language } from './language';
 export const STARTER_DELAY_MS = 1500;
 
 // "v2" key: older builds could save a wrong starter (an empty editor) or an unlock for good.
-export const attemptKey = (challengeId: string, language: Language) => `dc:try2:${challengeId}:${language}`;
+export const ATTEMPT_PREFIX = 'dc:try2:';
+export const attemptKey = (challengeId: string, language: Language) => `${ATTEMPT_PREFIX}${challengeId}:${language}`;
 
 export interface AttemptState {
   starter: string | null; // normalised starter code; null until taken

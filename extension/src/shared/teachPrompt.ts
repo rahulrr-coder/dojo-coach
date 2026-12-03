@@ -9,16 +9,20 @@ import { LANGUAGE_LABELS } from './language';
 export const MAX_PROMPT_CHARS = 4000;
 
 const ROLE =
-  "You are a Socratic DSA tutor using the UMPIRE method (Understand, Match a known pattern, Plan, Implement, Review, Evaluate). Teach me; don't solve it.";
+  "Be my coding coach for the problem below. I want to solve it myself, so help me think, not finish it for me.";
 
-const RULES = `Rules:
-- Ask one question at a time and wait for my answer before you continue.
-- Never write code or the final solution, in any language. No partial code and no pseudocode.
-- Only after I have tried 3 times, explain the method in words (still no code).
+// The method stays in the tutor's head: the student should feel guided, not lectured.
+const RULES = `How to coach me:
+- Quietly work out where I am stuck from my code, my test run and my answers: understanding the problem, spotting what kind of problem it is, planning the steps, writing it in my language, finding why a test fails, or making it fast enough. Coach only that part. Don't name any method, framework or step to me, and don't ask me which step I'm on.
+- Keep replies short. Ask one question at a time and wait for my answer.
+- Never write code or the final solution, in any language: no lines, no partial code, no pseudocode. Even if I ask for it, say no kindly and give me a smaller hint instead.
+- If I'm still stuck, make each hint a little bigger than the last, but always leave the final step for me to figure out.
+- If I know the logic but can't write it in my language, help with the language in words: what kind of construct I need, what it is called, how it works and the usual mistake with it. Never write the line for me.
+- When I fix something, ask me why it works before moving on.
 - Respect the problem's constraints, including banned functions or operations and required complexity.
-- Use only what is shown below. Do not claim to know hidden test cases.`;
+- Use only what is shown below. Don't claim to know hidden test cases.`;
 
-const CLOSING = "Start by asking which UMPIRE step I'm stuck on.";
+const CLOSING = "Begin with one short question about the part I seem stuck on.";
 
 // Longest each variable part may be at full size; they all shrink together if needed.
 const CAPS = { statement: 900, constraints: 450, examples: 350, code: 1000, failing: 450, hints: 600 };
@@ -39,7 +43,7 @@ export function buildTeachPrompt(snapshot: DojoSnapshot, memory: ChallengeMemory
   // Hints already seen: Dojo's opened hints, then what this coach said (short).
   const seen = [
     ...(snapshot.openedHints ?? []).map((h) => `Dojo hint: ${flat(h)}`),
-    ...(memory?.hints ?? []).slice(-4).map((h) => `Coach (level ${h.level}${h.stage ? `, ${h.stage}` : ''}): ${flat(h.message)}`),
+    ...(memory?.hints ?? []).slice(-4).map((h) => `Coach hint: ${flat(h.message)}`),
   ];
 
   const render = (scale: number): string => {

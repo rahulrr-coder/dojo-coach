@@ -250,9 +250,9 @@ export function Coach({
       {stale && !locked && <p className="notice">You changed your code. Run the tests on Dojo to see if it works.</p>}
       {locked && <p className="locked">Cold re-solve: try it on your own first. Run the tests when you're ready.</p>}
 
-      {failingCase && <FailingCase testCase={failingCase} />}
+      {failingCase && entries.length === 0 && !loading && <FailingCase testCase={failingCase} />}
 
-      {(primary || secondary) && (
+      {(primary || secondary) && !loading && (
         <div className="actions">
           {primary && (
             <button type="button" className="primary" disabled={loading} onClick={() => start(primary)}>

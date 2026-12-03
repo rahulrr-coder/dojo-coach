@@ -61,4 +61,13 @@ describe('LAYOUT message validator', () => {
     const msg = parseLayoutMessage({ origin, source: win, data: { ...ok, code: 'secret' } }, origin, win);
     expect(msg).toEqual(ok);
   });
+  it('accepts a sane content height and rounds it', () => {
+    const full = { ...ok, view: 'full' };
+    expect(parseLayoutMessage({ origin, source: win, data: { ...full, height: 412.6 } }, origin, win)).toEqual({ ...full, height: 413 });
+  });
+  it('rejects a bogus content height', () => {
+    for (const height of [-5, 0, 39, 5000, Number.NaN, Infinity, '400']) {
+      expect(parseLayoutMessage({ origin, source: win, data: { ...ok, view: 'full', height } }, origin, win)).toBeNull();
+    }
+  });
 });

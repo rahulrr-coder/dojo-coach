@@ -7,11 +7,10 @@ import {
   MAX_LEVEL,
   type Category,
   type CoachResponse,
-  type Endpoint,
   type Mode,
 } from './api';
 import { buildTeachPrompt } from '../shared/teachPrompt';
-import { STAGES, stageChipText, stageInfo, type Stage } from '../shared/umpire';
+import { loadThread, saveThread, toSaved, type Entry, type Thread } from '../shared/thread';
 import { attemptTrail, buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
 
 const CATEGORY_LABELS: Record<Category, string> = {
@@ -24,18 +23,6 @@ const CATEGORY_LABELS: Record<Category, string> = {
   constraint_violation: 'Constraint broken',
   unknown: 'Need more evidence',
 };
-
-// Which request we're in and at what level.
-interface Thread {
-  endpoint: Endpoint;
-  mode: Mode;
-  level: number;
-}
-
-// One entry in the conversation shown to the student.
-type Entry =
-  | { kind: 'coach'; reply: CoachResponse; level: number; mode: Mode }
-  | { kind: 'student'; text: string };
 
 export function Coach({
   snapshot,
@@ -54,8 +41,12 @@ export function Coach({
   const [copied, setCopied] = useState(false);
   const [manualPrompt, setManualPrompt] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
+  // The challenge whose saved conversation is loaded; nothing is saved until then,
+  // so an empty state never overwrites a stored conversation.
+  const [loadedFor, setLoadedFor] = useState('');
+  const challengeId = snapshot.challengeKey;
 
-  // A new challenge starts a new conversation.
+  // Each challenge has its own conversation: restore it from local storage.
   useEffect(() => {
     setThread(null);
     setEntries([]);
@@ -63,7 +54,26 @@ export function Coach({
     setError('');
     setCopied(false);
     setManualPrompt('');
-  }, [snapshot.challengeKey]);
+    setLoadedFor('');
+    if (!challengeId) return;
+    let live = true;
+    void loadThread(challengeId).then((saved) => {
+      if (!live) return;
+      setThread(saved.thread);
+      setEntries(saved.entries);
+      setDraft(saved.draft);
+      setLoadedFor(challengeId);
+    });
+    return () => {
+      live = false;
+    };
+  }, [challengeId]);
+
+  // Save after every change, so switching tabs or sites or closing the panel loses nothing.
+  useEffect(() => {
+    if (!challengeId || loadedFor !== challengeId) return;
+    void saveThread(challengeId, toSaved(thread, entries, draft));
+  }, [challengeId, loadedFor, thread, entries, draft]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -116,8 +126,8 @@ export function Coach({
     }
   }
 
+  // A new request continues the same conversation, so earlier hints stay visible.
   function start(next: Thread) {
-    setEntries([]);
     void ask(next);
   }
 
@@ -127,13 +137,10 @@ export function Coach({
   const atMaxLevel = !!thread && thread.level >= MAX_LEVEL;
 
   const trail = attemptTrail(memory);
-  const lastCoach = [...entries].reverse().find((e) => e.kind === 'coach');
-  const currentStage = lastCoach?.kind === 'coach' ? lastCoach.reply.stage : undefined;
 
   return (
     <section className="coach">
       {trail && <p className="trail">{trail}</p>}
-      {currentStage && <StageStrip current={currentStage} />}
       <div className="actions">
         <button
           type="button"
@@ -247,19 +254,6 @@ export function Coach({
   );
 }
 
-// U M P I R E: the current step is highlighted.
-function StageStrip({ current }: { current: Stage }) {
-  return (
-    <div className="umpire" aria-label="UMPIRE steps">
-      {STAGES.map((s) => (
-        <span key={s.key} className={s.key === current ? 'step on' : 'step'} title={`${s.label}: ${s.tip}`}>
-          {s.letter}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function LevelDots({ level }: { level: number }) {
   return (
     <span className="dots" aria-label={`Hint level ${level} of ${MAX_LEVEL}`} title={`Level ${level} of ${MAX_LEVEL}`}>
@@ -275,11 +269,6 @@ function ReplyCard({ reply, level, mode }: { reply: CoachResponse; level: number
   const observed = reply.evidence === 'observed';
   return (
     <div className={`card ${mode === 'debug' ? 'card-debug' : 'card-hint'}`}>
-      {reply.stage && (
-        <p className="stage-chip" title={stageInfo(reply.stage).tip}>
-          {stageChipText(reply.stage)}
-        </p>
-      )}
       <div className="card-head">
         <span className="category">{label}</span>
         <span

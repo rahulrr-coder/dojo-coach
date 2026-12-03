@@ -13,10 +13,11 @@ Students get stuck on Dojo problems. They don't know how to start, and failed te
 Dojo Coach sits next to the Dojo editor. It reads the problem, the student's code and their test results, then guides them step by step:
 
 - **Understands the challenge:** reads the problem, constraints, examples, the student's code and the latest test result automatically. No copy-pasting into a chatbot.
-- **Coaches in 3 levels:** a nudge, then the approach, then a reasoning breakdown. It never writes code, even at the last level.
+- **Coaches in 3 levels:** a nudge, then the approach, then a reasoning breakdown that leaves the last step to the student. It never writes code, even at the last level. A proven problem-solving method (UMPIRE) guides each hint behind the scenes, without lecturing the student about it.
+- **Helps with the language:** a student who knows the logic but can't write it in Python, C++, Java or JavaScript gets the right construct named and explained in words, never the line itself.
 - **Explains failures:** sorts each failure into syntax, runtime, logic, edge case, efficiency, constraint violation or unknown, and says what it actually saw versus what it suspects.
-- **Remembers attempts:** keeps each attempt on the student's own computer so it builds on earlier hints instead of repeating them.
-- **Teach me in my own AI:** a button copies a tutoring prompt (UMPIRE method, one question at a time, never code) to paste into ChatGPT, Gemini, Claude or any assistant. No backend call and no key needed.
+- **Remembers attempts and the conversation:** keeps each attempt and the coach conversation on the student's own computer, so it builds on earlier hints and the chat is still there after switching tabs or sites.
+- **Teach me in my own AI:** a button copies a tutoring prompt (one question at a time, never code, even if asked) to paste into ChatGPT, Gemini, Claude or any assistant. No backend call and no key needed.
 - **Cold re-solve:** problems a student needed real help with come back 48 hours later with the coach switched off, to show whether they learned the pattern.
 
 ## How it works

@@ -561,8 +561,9 @@ button.deeper:hover:not(:disabled) {
 .teach {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding-top: 4px;
+  align-items: stretch;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .manual-prompt {
@@ -649,6 +650,96 @@ button.deeper:hover:not(:disabled) {
 
 textarea::placeholder {
   color: var(--faint);
+}
+
+/* ---- V2 layout ---- */
+.hairline {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 10;
+  background: var(--hairline);
+  pointer-events: none;
+}
+
+.hairline.busy {
+  background: linear-gradient(90deg, transparent, #ef3837, #f0b847, transparent) 0 0 / 40% 100% no-repeat;
+  animation: hairline-run 1.1s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+
+@keyframes hairline-run {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+
+button.win-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+  border-radius: var(--radius-chip);
+}
+
+.intro-label {
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--red-text);
+  margin-bottom: 4px;
+}
+
+.card-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.card-foot .fix-it {
+  min-height: 42px;
+}
+
+.card-foot .deeper,
+.card-foot .last-hint {
+  align-self: center;
+  font-size: 12px;
+}
+
+.reply-form .send {
+  width: 40px;
+  padding: 0;
+  font-size: 18px;
+}
+
+.foot-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.foot-note {
+  font: 400 11px/1.4 var(--font-mono);
+  color: var(--faint);
+}
+
+button.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 /* Fresh state fade; nothing else animates yet (V3/V4 add motion). */

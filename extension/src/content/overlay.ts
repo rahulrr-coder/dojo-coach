@@ -77,10 +77,14 @@ let iframe: HTMLIFrameElement | null = null;
 let view: LayoutView = 'closed';
 let raf = 0;
 let listening = false;
+let syncTimer: number | undefined;
 let scanning = false;
 const scanned = new Set<string>(); // challenge ids whose sweep already played
 let scanInfo: (() => ScanInfo) | null = null;
 
+// False in a copy of this script left behind by an extension reload; any other
+// chrome.* call then throws "Extension context invalidated".
+const alive = () => !!chrome.runtime?.id;
 const extensionOrigin = () => new URL(chrome.runtime.getURL('')).origin;
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -234,7 +238,14 @@ function watchEditor(editor: Element | null): void {
   editorWatch = { el: editor, ro };
 }
 
+// A left-behind copy removes only what it created, then goes quiet.
+function retire(): void {
+  window.clearInterval(syncTimer);
+  destroyOverlay();
+}
+
 function onMessage(event: MessageEvent): void {
+  if (!alive()) return retire(); // every postMessage on the page lands here
   const msg = parseLayoutMessage(event, extensionOrigin(), iframe?.contentWindow);
   if (!msg) return;
   if (msg.height !== undefined) contentHeight = msg.height;
@@ -294,8 +305,7 @@ export function toggleOverlay(): void {
 export function destroyOverlay(): void {
   window.cancelAnimationFrame(raf);
   raf = 0;
-  host?.remove();
-  document.getElementById(ROOT_ID)?.remove();
+  host?.remove(); // own copy only: a newer script's overlay uses the same id
   editorWatch?.ro.disconnect();
   editorWatch = null;
   scanning = false;
@@ -313,7 +323,8 @@ export function destroyOverlay(): void {
 // Called every ~500 ms and on DOM changes: tears down when we leave a workout
 // (SPA navigation) or the extension context died (reloaded extension).
 export function syncOverlay(): void {
-  if (!chrome.runtime?.id || !isWorkoutPath(location.pathname)) {
+  if (!alive()) return retire();
+  if (!isWorkoutPath(location.pathname)) {
     destroyOverlay();
     return;
   }
@@ -328,6 +339,6 @@ export function syncOverlay(): void {
 export function initOverlay(getScanInfo: () => ScanInfo): void {
   scanInfo = getScanInfo;
   document.getElementById(ROOT_ID)?.remove(); // a stale copy left by a reloaded extension
-  window.setInterval(syncOverlay, 500);
+  syncTimer = window.setInterval(syncOverlay, 500);
   syncOverlay();
 }

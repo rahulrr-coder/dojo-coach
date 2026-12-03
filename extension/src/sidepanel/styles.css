@@ -333,14 +333,6 @@ button:disabled {
   color: var(--pass);
 }
 
-.card-hint {
-  border-left: 3px solid var(--hint-edge);
-}
-
-.card-debug {
-  border-left: 3px solid var(--debug-edge);
-}
-
 .dots {
   display: inline-flex;
   gap: 4px;
@@ -480,7 +472,6 @@ button:disabled {
   margin: 0 0 12px;
   padding: 8px 12px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--warn);
   border-radius: 8px;
   font-size: 12px;
   cursor: help;
@@ -510,12 +501,7 @@ button:disabled {
   margin: 0 0 12px;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--warn);
   border-radius: 10px;
-}
-
-.resolve-card.won {
-  border-left-color: var(--pass);
 }
 
 .resolve-card p {

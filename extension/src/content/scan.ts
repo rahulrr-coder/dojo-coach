@@ -17,34 +17,44 @@ export interface ScanInfo {
 export const SCAN_MS = 1400;
 
 const CSS = `
-.scan { position: fixed; inset: 0; z-index: 2147482999; pointer-events: none; overflow: hidden; }
+.scan { position: fixed; inset: 0; z-index: 2147482999; pointer-events: none; overflow: hidden;
+  background: rgba(14,13,19,.20); animation: dim 1.4s ease both; }
 .grid {
-  position: absolute; inset: 0; opacity: 0; animation: grid 1.5s ease both;
-  background-image: linear-gradient(rgba(240,184,71,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(240,184,71,.10) 1px, transparent 1px);
+  position: absolute; inset: 0; opacity: 0; animation: grid 1.4s ease both;
+  background-image: linear-gradient(rgba(240,184,71,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(240,184,71,.16) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 .band {
-  position: absolute; top: 0; bottom: 0; left: 0; width: 160px; opacity: .9;
-  background: linear-gradient(90deg, transparent, rgba(239,56,55,.35), rgba(240,184,71,.55));
-  border-right: 2px solid #F0B847; animation: sweep 1.2s cubic-bezier(.45,0,.2,1) both;
+  position: absolute; top: 0; bottom: 0; left: 0; width: 260px;
+  background: linear-gradient(90deg, rgba(239,56,55,0), rgba(239,56,55,.18) 60%, rgba(240,184,71,.42) 97%, #F0B847);
+  box-shadow: 10px 0 36px rgba(240,184,71,.45);
+  animation: sweep 1.15s cubic-bezier(.45,0,.2,1) both;
 }
-.box { position: absolute; opacity: 0; animation: lock 500ms cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
-.box i { position: absolute; width: 14px; height: 14px; border: 0 solid #F0B847; }
-.box i:nth-child(1) { top: -2px; left: -2px; border-top-width: 2px; border-left-width: 2px; }
-.box i:nth-child(2) { top: -2px; right: -2px; border-top-width: 2px; border-right-width: 2px; }
-.box i:nth-child(3) { bottom: -2px; left: -2px; border-bottom-width: 2px; border-left-width: 2px; }
-.box i:nth-child(4) { bottom: -2px; right: -2px; border-bottom-width: 2px; border-right-width: 2px; }
-.box b { position: absolute; top: -20px; left: 0; font: 500 10px/1 'JetBrains Mono', ui-monospace, Menlo, monospace; letter-spacing: .1em; color: #F0B847; }
+.box { position: absolute; opacity: 0; animation: show 1ms linear both; animation-delay: var(--d); }
+.box i { position: absolute; width: 22px; height: 22px; border: 0 solid #F0B847;
+  filter: drop-shadow(0 0 6px rgba(240,184,71,.7)); animation: snap 420ms cubic-bezier(.2,.9,.25,1.15) both; animation-delay: var(--d); }
+.box i:nth-child(1) { top: -4px; left: -4px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 8px; --x: -14px; --y: -14px; }
+.box i:nth-child(2) { top: -4px; right: -4px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 8px; --x: 14px; --y: -14px; }
+.box i:nth-child(3) { bottom: -4px; left: -4px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 8px; --x: -14px; --y: 14px; }
+.box i:nth-child(4) { bottom: -4px; right: -4px; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 8px; --x: 14px; --y: 14px; }
+.box b { position: absolute; top: 10px; left: 12px; padding: 4px 8px; border-radius: 6px; background: #F0B847; color: #0E0D13;
+  font: 600 11px/1 'JetBrains Mono', ui-monospace, Menlo, monospace; letter-spacing: .06em;
+  animation: rise 260ms ease-out both; animation-delay: calc(var(--d) + 120ms); }
+.box.alert b { background: #EF3837; color: #fff; }
 .log {
-  position: absolute; right: 24px; bottom: 24px; min-width: 240px; padding: 10px 12px; border-radius: 12px;
-  background: rgba(14,13,19,.55); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(6px);
-  font: 400 12px/1.7 'JetBrains Mono', ui-monospace, Menlo, monospace; color: #F4F2F7;
+  position: absolute; right: 24px; bottom: 24px; min-width: 300px; padding: 12px 16px; border-radius: 14px;
+  background: rgba(14,13,19,.9); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 20px 50px rgba(14,13,19,.4);
+  font: 500 12px/1.9 'JetBrains Mono', ui-monospace, Menlo, monospace; color: #C9C5D3;
+  animation: rise 220ms ease-out both;
 }
-.log div { opacity: 0; animation: rise 120ms ease-out both; animation-delay: calc(300ms + var(--i) * 120ms); }
+.log .head { color: #F0B847; }
+.log div { opacity: 0; animation: rise 160ms ease-out both; animation-delay: calc(200ms + var(--i) * 170ms); }
 .log .ok { color: #3DD68C; }
-@keyframes grid { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes sweep { from { transform: translateX(-200px); } to { transform: translateX(100vw); } }
-@keyframes lock { from { opacity: 0; transform: scale(2.2); } to { opacity: 1; transform: none; } }
+@keyframes dim { 0% { opacity: 0; } 15%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes grid { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sweep { from { transform: translateX(-260px); } to { transform: translateX(100vw); } }
+@keyframes show { to { opacity: 1; } }
+@keyframes snap { from { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.6); } to { opacity: 1; transform: none; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 `;
 
@@ -78,7 +88,8 @@ export function runScan(root: ShadowRoot, info: ScanInfo): Promise<void> {
     if (r.width < 40 || r.height < 24) continue;
     const box = document.createElement('div');
     box.className = 'box';
-    box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--d:${200 + n * 150}ms`;
+    box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--d:${200 + n * 170}ms`;
+    if (key === 'tests') box.classList.add('alert');
     const tag = document.createElement('b');
     tag.textContent = label;
     box.append(document.createElement('i'), document.createElement('i'), document.createElement('i'), document.createElement('i'), tag);
@@ -88,9 +99,14 @@ export function runScan(root: ShadowRoot, info: ScanInfo): Promise<void> {
 
   const log = document.createElement('div');
   log.className = 'log';
+  const head = document.createElement('div');
+  head.className = 'head';
+  head.style.setProperty('--i', '0');
+  head.textContent = '$ coach scan';
+  log.append(head);
   info.facts.slice(0, 4).forEach((fact, i) => {
     const line = document.createElement('div');
-    line.style.setProperty('--i', String(i));
+    line.style.setProperty('--i', String(i + 1));
     if (fact.startsWith('✓')) line.className = 'ok';
     line.textContent = fact;
     log.append(line);

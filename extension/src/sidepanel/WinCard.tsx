@@ -34,8 +34,8 @@ export function WinCard({
           <span>{memory.attempts.length === 1 ? 'run' : 'runs'}</span>
         </div>
         <div className="win-stat" style={{ ['--d' as string]: '600ms' }}>
-          <b>0</b>
-          <span>lines from the coach</span>
+          <b>0 lines</b>
+          <span>code from coach</span>
         </div>
       </div>
       <p className="win-skill-label">YOU GOT BETTER AT</p>

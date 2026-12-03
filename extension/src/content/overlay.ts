@@ -22,7 +22,7 @@ const CSS = `
 }
 .frame.open { display: block; }
 .frame.pill { border-radius: 18px; }
-.backing { position: absolute; inset: 0; backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
+.backing { position: absolute; inset: 0; background: rgba(14,13,19,.94); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
 iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; }
 .grow { animation: grow 550ms cubic-bezier(.2,.8,.2,1) both; }
 .shrink { animation: shrink 350ms cubic-bezier(.4,0,1,1) both; }
@@ -96,6 +96,10 @@ function editorBox(): Box | null {
   return null;
 }
 
+// Height the app reported for its content (full view). 0 = unknown: use the full height.
+let contentHeight = 0;
+const MIN_PANEL_HEIGHT = 160;
+
 function applyBox(box: Box): void {
   if (!frame) return;
   frame.style.left = `${box.left}px`;
@@ -111,7 +115,10 @@ function reposition(): void {
   const editor = editorBox();
   positionIcon(editor);
   if (!frame || view === 'closed') return;
-  applyBox(view === 'pill' ? pillBox(editor, vp) : fullBox(editor, vp));
+  if (view === 'pill') return applyBox(pillBox(editor, vp));
+  const box = fullBox(editor, vp);
+  if (contentHeight > 0) box.height = Math.min(box.height, Math.max(MIN_PANEL_HEIGHT, contentHeight));
+  applyBox(box);
 }
 
 export function scheduleReposition(): void {
@@ -229,7 +236,10 @@ function watchEditor(editor: Element | null): void {
 
 function onMessage(event: MessageEvent): void {
   const msg = parseLayoutMessage(event, extensionOrigin(), iframe?.contentWindow);
-  if (msg) setView(msg.view);
+  if (!msg) return;
+  if (msg.height !== undefined) contentHeight = msg.height;
+  setView(msg.view);
+  scheduleReposition();
 }
 
 export function getView(): LayoutView {

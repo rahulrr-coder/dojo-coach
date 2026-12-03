@@ -1,5 +1,5 @@
-/* Dojo Coach side panel. Kalvium look: white, Kalvium red for the one main action,
-   Dojo gold for progress. Light only, so it sits naturally beside Dojo's editor. */
+/* Dojo Coach panel (side panel and in-page overlay). Ink look: Kalvium red for the one main action,
+   Dojo gold for progress and "your move". See docs/REDESIGN.md for the tokens. */
 :root {
   color-scheme: dark;
   --ink: #0e0d13;
@@ -969,4 +969,218 @@ button.think-summary:hover:not(:disabled) {
     opacity: 0;
     transform: translateY(8px);
   }
+}
+
+/* ==== v2.1 polish (review of PR #5): match the approved mockup ==== */
+/* Near-opaque ink: Dojo's own buttons must not show through the panel. */
+html[data-mode='overlay'] {
+  --panel: rgba(14, 13, 19, 0.94);
+}
+/* The frame hugs the content (the app reports its height), so nothing may force full height. */
+html[data-mode='overlay'] body,
+html[data-mode='overlay'] #root {
+  min-height: 0;
+}
+html[data-mode='overlay'] main {
+  padding: 0 20px 14px;
+}
+
+/* Header: one quiet row, same ink as the panel, no separate strip. */
+.header {
+  background: transparent;
+  border-bottom: 0;
+  padding: 16px 0 6px;
+  margin-bottom: 8px;
+}
+html[data-mode='overlay'] .header {
+  position: static;
+}
+.brand {
+  font: 600 15px/1 var(--font-head);
+  letter-spacing: -0.01em;
+}
+.chip {
+  font: 600 12px/1 var(--font-mono);
+  padding: 5px 9px;
+  border-radius: var(--radius-chip);
+}
+
+/* Intro: bigger, more confident. */
+.intro {
+  padding: 10px 0 4px;
+}
+.intro-label {
+  font: 600 11px/1.4 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--red-text);
+  margin-bottom: 6px;
+}
+.intro-title {
+  font: 600 24px/1.18 var(--font-head);
+  letter-spacing: -0.01em;
+}
+.intro-sub {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.actions .primary {
+  min-height: 50px;
+  border-radius: 14px;
+  font: 600 15px var(--font-head);
+}
+
+/* The newest reply is not a card in a card: it sits right on the panel, large and readable. */
+.thread .card:not(.card-past) {
+  background: transparent;
+  border: 0;
+  padding: 2px 0 0;
+  animation: card-in 300ms ease-out both;
+}
+.thread .card:not(.card-past) .prewrap {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--fg);
+}
+.next-step {
+  margin-top: 14px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, rgba(240, 184, 71, 0.15), rgba(240, 184, 71, 0.05));
+  border: 1px solid rgba(240, 184, 71, 0.32);
+  animation: halo 1.2s ease-out 0.25s 2;
+}
+.next-step p {
+  font: 600 16px/1.42 var(--font-head);
+}
+.card-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin-top: 14px;
+  padding-top: 0;
+  border-top: 0;
+}
+.card-foot .fix-it {
+  min-height: 48px;
+  border-radius: 14px;
+  font: 600 15px var(--font-head);
+}
+.card-foot button.deeper,
+.card-foot .last-hint {
+  align-self: center;
+  padding: 8px;
+  font-size: 13px;
+}
+.card-foot button.deeper {
+  color: var(--muted);
+  font-weight: 500;
+}
+.card-foot button.deeper:hover:not(:disabled) {
+  color: var(--fg);
+}
+.steps .step {
+  width: 18px;
+}
+
+/* Reply box: one rounded field with the send button inside its row. */
+.reply-form {
+  margin-top: 4px;
+  padding: 5px 5px 5px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.reply-form textarea {
+  border: 0;
+  background: transparent;
+  padding: 8px 0;
+  min-height: 36px;
+}
+.reply-form textarea:focus-visible {
+  outline: none;
+}
+.reply-form:focus-within {
+  border-color: rgba(240, 184, 71, 0.45);
+}
+.reply-form .send {
+  width: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+/* Footer: pinned look, quiet. */
+.foot-row {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* Win: open and big, not a cramped green box. */
+.win {
+  background: transparent;
+  border: 0;
+  padding: 18px 0 8px;
+}
+.win-score {
+  font: 700 64px/1 var(--font-head);
+  letter-spacing: -0.02em;
+  animation: card-in 400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.win-title {
+  margin-top: 10px;
+  font: 600 22px/1.25 var(--font-head);
+}
+.win-stats {
+  margin: 18px 0 16px;
+}
+.win-stat {
+  padding: 12px 4px;
+  border: 1px solid var(--border);
+}
+.win-stat b {
+  font: 700 22px/1.2 var(--font-head);
+}
+.win-stat span {
+  font-size: 11px;
+}
+.win-skill-label {
+  margin-top: 4px;
+}
+.win-skill {
+  margin-top: 4px;
+  font: 600 15px/1.4 var(--font-head);
+}
+.win-sparks .spark {
+  bottom: auto;
+  top: 70px;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes halo {
+  0% {
+    box-shadow: 0 0 0 0 rgba(240, 184, 71, 0.4);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(240, 184, 71, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thread .card:not(.card-past),
+  .next-step,
+  .win-score {
+    animation: none;
+  }
+}
+/* The frame grows with its content; hide the scrollbar that flashes during the resize. */
+html[data-mode='overlay'] {
+  scrollbar-width: none;
 }

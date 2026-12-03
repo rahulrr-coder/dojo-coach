@@ -8,7 +8,7 @@ import { DEFAULT_DEMO_MODE, firstDelay, timeUntil } from '../shared/resolve';
 import { useChallengeMemory } from './useMemory';
 import { useResolve } from './useResolve';
 import { ComparisonCard, DueCards } from './ResolveCards';
-import { attemptTrail, type ChallengeMemory } from '../shared/memory';
+import type { ChallengeMemory } from '../shared/memory';
 import type { DojoSnapshot, PanelMessage } from '../shared/messages';
 import { LANGUAGE_LABELS } from '../shared/language';
 import { isOverlay, sendLayout } from '../shared/layout';
@@ -29,6 +29,8 @@ export function App() {
   const [view, setViewState] = useState<'full' | 'pill'>('full');
   const sig = snapshot ? failureSignature(snapshot) : '';
   const pillSig = useRef('');
+  const mainRef = useRef<HTMLElement | null>(null);
+  const closedRef = useRef(false); // set synchronously, so a late size report can't reopen a closed frame
 
   const setView = (next: 'full' | 'pill') => {
     if (next === 'pill') pillSig.current = sig; // a new run after this moment reopens the panel
@@ -36,6 +38,7 @@ export function App() {
     sendLayout(next);
   };
   const close = () => {
+    closedRef.current = true;
     setViewState('full');
     setOverlayClosed(true);
     sendLayout('closed');
@@ -48,6 +51,7 @@ export function App() {
       const d = e.data as Partial<HostViewMessage> | null;
       if (e.source !== window.parent || d?.source !== HOST_SOURCE || d.type !== 'VIEW') return;
       setViewState('full'); // opened or closed from outside: always start from the full view
+      closedRef.current = d.view === 'closed';
       setOverlayClosed(d.view === 'closed');
     };
     const onKey = (e: KeyboardEvent) => {
@@ -60,6 +64,20 @@ export function App() {
       window.removeEventListener('keydown', onKey);
     };
   });
+
+  // Overlay only: report the content height so the frame hugs it (no empty half-panel).
+  useEffect(() => {
+    if (!isOverlay() || view !== 'full' || overlayClosed) return;
+    const el = mainRef.current;
+    if (!el) return;
+    const report = () => {
+      if (!closedRef.current) sendLayout('full', Math.ceil(el.getBoundingClientRect().height));
+    };
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    report();
+    return () => ro.disconnect();
+  }, [view, status, overlayClosed]);
 
   // While the student fixes their code, a new test run brings the panel back by itself.
   useEffect(() => {
@@ -140,7 +158,7 @@ export function App() {
       : '';
 
   return (
-    <main>
+    <main ref={mainRef}>
       {view === 'pill' && (
         <div className="turn-banner">
           <span>
@@ -206,8 +224,6 @@ function Header({
   const challenge = snapshot?.challenge ?? null;
   // title is "Challenge #N: <first sentence>"; the label is shown separately.
   const summary = challenge ? challenge.title.replace(challenge.label, '').replace(/^[\s:.-]+/, '') : '';
-  // "Attempts: 0/15 → 3/15" → "0/15 → 3/15": shown next to the chip as a quiet trail.
-  const trail = attemptTrail(memory).replace(/^Attempts:\s*/, '');
   return (
     <header className="header">
       <div className="header-top">
@@ -216,11 +232,6 @@ function Header({
           Dojo Coach
         </h1>
         <div className="header-status">
-          {trail && (
-            <span className="header-trail" title={`Attempts: ${trail}`}>
-              {trail}
-            </span>
-          )}
           {snapshot && <TestChip snapshot={snapshot} />}
           {isOverlay() && (
             <>
@@ -234,7 +245,7 @@ function Header({
           )}
         </div>
       </div>
-      {challenge && (
+      {challenge && !isOverlay() && (
         <div className="challenge-line">
           <span className="challenge-label">{challenge.label}</span>
           {summary && (

@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { languageFromPath, looksLikeError, normalizeLanguage, resolveLanguage, unsupportedLanguageNote } from '../shared/language';
 
+describe('normalizeLanguage: HackerRank picker names', () => {
+  it.each([
+    ['Python 3', 'python'],
+    ['Python', 'python'],
+    ['PyPy3', 'python'],
+    ['C++14', 'cpp'],
+    ['C++20', 'cpp'],
+    ['C++ 17', 'cpp'],
+    ['Java 8', 'java'],
+    ['Java 15', 'java'],
+    ['JavaScript (Node.js)', 'javascript'],
+  ])('%s -> %s', (raw, expected) => expect(normalizeLanguage(raw)).toBe(expected));
+
+  it.each(['C', 'C#', 'Java 8 and more', 'TypeScript', 'Go', 'constructor', 'toString', ''])('%s is not supported', (raw) =>
+    expect(normalizeLanguage(raw)).toBeNull(),
+  );
+});
+
 describe('normalizeLanguage', () => {
   it('maps aliases to the four languages', () => {
     expect(normalizeLanguage('Python3')).toBe('python');

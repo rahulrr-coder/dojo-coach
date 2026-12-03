@@ -17,9 +17,21 @@ const ALIASES: Record<string, Language> = {
   'node.js': 'javascript',
 };
 
+// Picker labels with versions: "Python 3", "C++14", "C++20", "Java 8", "Java 15", "JavaScript (Node.js)".
+// The version number (and a trailing "(Node.js)") is stripped; "C" and "C#" stay unsupported.
+const VERSIONED: Array<[RegExp, Language]> = [
+  [/^(?:python|pypy)\s*\d*(?:\.\d+)*$/, 'python'],
+  [/^c\+\+\s*\d*$/, 'cpp'],
+  [/^java\s*\d*$/, 'java'],
+  [/^(?:javascript|js)\s*\((?:node\.?js)\)$/, 'javascript'],
+];
+
 export function normalizeLanguage(raw: string | null | undefined): Language | null {
   if (!raw) return null;
-  return ALIASES[raw.trim().toLowerCase()] ?? null;
+  const key = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+  const exact = Object.prototype.hasOwnProperty.call(ALIASES, key) ? ALIASES[key] : undefined;
+  if (exact) return exact;
+  return VERSIONED.find(([re]) => re.test(key))?.[1] ?? null;
 }
 
 // Dojo runs one workout per language, e.g. /dojo/workout/python.

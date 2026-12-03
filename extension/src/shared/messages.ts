@@ -33,6 +33,7 @@ export interface TestCase {
   input: string;
   expectedOutput: string;
   output: string;
+  compilerMessage?: string; // Dojo's "Compiler Message" box, when a compile error is shown
 }
 
 export interface TestResult {

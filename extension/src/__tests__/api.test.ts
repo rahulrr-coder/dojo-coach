@@ -52,6 +52,20 @@ describe('buildRequest', () => {
     expect(req.test_run.actual_output).toBe('');
   });
 
+  it("sends Dojo's Compiler Message as error_text", () => {
+    const snap = snapshot();
+    snap.testResult!.selectedCase = {
+      hidden: false,
+      input: 'Programming is fun!',
+      expectedOutput: 'You entered: Programming is fun!',
+      output: '',
+      compilerMessage: "Solution.java:8: error: ';' expected",
+    };
+    const req = buildRequest(snap, 'debug', 1);
+    expect(req.test_run.error_text).toBe("Solution.java:8: error: ';' expected");
+    expect(req.test_run.expected_output).toBe('You entered: Programming is fun!');
+  });
+
   it('clamps the level to 1-3', () => {
     expect(buildRequest(snapshot(), 'start', 0).level).toBe(1);
     expect(buildRequest(snapshot(), 'start', 9).level).toBe(3);

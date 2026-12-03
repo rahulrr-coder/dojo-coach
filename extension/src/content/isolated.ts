@@ -19,7 +19,7 @@ import {
 } from '../shared/messages';
 import { BUILD_ID } from '../shared/build';
 import { initOverlay, isInsideOverlay, setCoachState, syncOverlay, toggleOverlay } from './overlay';
-import { attemptKey, fromSaved, isEdited, isUnlocked, observe, type AttemptState } from '../shared/attempt';
+import { ATTEMPT_PREFIX, attemptKey, fromSaved, isEdited, isUnlocked, observe, type AttemptState } from '../shared/attempt';
 import { isWorkoutPath } from '../shared/paths';
 import { languageFromPath, LANGUAGE_LABELS, looksLikeError, normalizeLanguage, type Language } from '../shared/language';
 import type { ScanInfo } from './scan';
@@ -263,6 +263,15 @@ function loadAttempt(key: string): void {
     loadingAttempts.delete(key);
   });
 }
+
+// "Start over" in the panel removes the saved state; drop our copy too, so the
+// problem is locked again until the student edits and runs their own code.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !extensionAlive()) return;
+  for (const [key, change] of Object.entries(changes)) {
+    if (key.startsWith(ATTEMPT_PREFIX) && change.newValue === undefined) attempts.delete(key);
+  }
+});
 
 function trackAttempt(): void {
   if (!extensionAlive()) {

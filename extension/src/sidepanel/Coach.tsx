@@ -1,3 +1,4 @@
+import { isFailing } from '../shared/skill';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { failureSignature, isStale, nextFor } from '../shared/nextStep';
 import type { DojoSnapshot } from '../shared/messages';
@@ -53,7 +54,7 @@ export function Coach({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   // The facts shown while waiting, and how long the wait took (set when the reply lands).
-  const [thinking, setThinking] = useState<{ steps: string[]; done: boolean; seconds: number } | null>(null);
+  const [thinking, setThinking] = useState<{ id: number; steps: string[]; done: boolean; seconds: number } | null>(null);
   // Only the newest reply types itself out; restored threads render instantly.
   const [typingReply, setTypingReply] = useState<CoachResponse | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -110,8 +111,12 @@ export function Coach({
     setLoading(true);
     setError('');
     const startedAt = Date.now();
-    setThinking({ steps: thinkingSteps(snapshot, next.mode, memory), done: false, seconds: 0 });
-    if (studentReply) setEntries((e) => [...e, { kind: 'student', text: studentReply.trim() }]);
+    // A fresh id per request, so the log animates again instead of reusing the last one's collapsed state.
+    setThinking({ id: startedAt, steps: thinkingSteps(snapshot, next.mode, memory), done: false, seconds: 0 });
+    if (studentReply) {
+      setEntries((e) => [...e, { kind: 'student', text: studentReply.trim() }]);
+      setDraft(''); // the message is now in the thread; the box is free again
+    }
     try {
       // Uses the latest snapshot, so the coach sees the current code and test result.
       // The summary covers earlier hints and replies, so this hint builds on them.
@@ -138,9 +143,13 @@ export function Coach({
       setThinking((t) => (t ? { ...t, done: true, seconds: (Date.now() - startedAt) / 1000 } : t));
       setTypingReply(res);
       setEntries((e) => [...e, { kind: 'coach', reply: res, level: next.level, mode: next.mode }]);
-      if (studentReply) setDraft('');
     } catch (err) {
       setThinking(null);
+      if (studentReply) {
+        // Not sent: take the bubble back out and put the text back in the box.
+        setEntries((e) => (e[e.length - 1]?.kind === 'student' ? e.slice(0, -1) : e));
+        setDraft(studentReply);
+      }
       setError(err instanceof CoachError ? err.message : `Unexpected error: ${String(err)}`);
     } finally {
       setLoading(false);
@@ -154,7 +163,7 @@ export function Coach({
 
   const hasChallenge = !!snapshot.challenge;
   const result = snapshot.testResult;
-  const failing = !!result && result.passed < result.total;
+  const failing = isFailing(result);
   const stale = failing && isStale(runCode.current.code, snapshot.code);
   const freshFailure = failing && !stale;
 
@@ -235,7 +244,7 @@ export function Coach({
   if (thinking) {
     // While waiting the log sits last; once the reply lands it stays just above that reply.
     const at = thinking.done ? rows.length - 1 : rows.length;
-    rows.splice(Math.max(at, 0), 0, <ThinkingLog key="think" steps={thinking.steps} done={thinking.done} seconds={thinking.seconds} />);
+    rows.splice(Math.max(at, 0), 0, <ThinkingLog key={`think${thinking.id}`} steps={thinking.steps} done={thinking.done} seconds={thinking.seconds} />);
   }
 
 

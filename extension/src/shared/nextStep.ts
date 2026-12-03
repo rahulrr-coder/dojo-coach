@@ -12,7 +12,7 @@ export function failureSignature(snapshot: DojoSnapshot): string {
   if (!r) return '';
   const c = r.selectedCase;
   const shown = c && !c.hidden ? (c.compilerMessage || c.output || '').trim().slice(0, 300) : '';
-  return `${r.passed}/${r.total}|${shown}`;
+  return `${r.passed}/${r.total}${r.checksFailed ? '!' : ''}|${shown}`;
 }
 
 const squash = (code: string | null) => (code ?? '').replace(/\s+/g, ' ').trim();

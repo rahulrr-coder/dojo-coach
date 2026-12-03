@@ -85,7 +85,9 @@ export function buildRequest(
   // Java exception or JS error printed as the output also goes in error_text.
   const compilerMessage = shown?.compilerMessage ?? '';
   const isError = looksLikeError(output);
-  const errorText = compilerMessage || (isError ? output : '');
+  // A failed required check (e.g. a banned function) is the real problem when the tests all pass.
+  const checks = result?.checksFailed ? `Dojo: ${result.checksFailed} (all visible tests may pass; a required check such as a banned function or operation failed)` : '';
+  const errorText = compilerMessage || (isError ? output : '') || checks;
 
   return {
     challenge: {

@@ -21,6 +21,9 @@ export function introCopy(snapshot: DojoSnapshot, freshFailure: boolean): IntroC
   const r = snapshot.testResult;
   const label = r ? `TESTS · ${r.passed}/${r.total}` : '';
   if (!freshFailure || !r) return { label, title: "Stuck? Let's find your next step.", sub: INTRO_SUB };
+  if (r.checksFailed) {
+    return { label: `${label} · CHECK FAILED`, title: 'Tests pass, but a required check failed.', sub: INTRO_SUB };
+  }
   const compiler = r.selectedCase?.compilerMessage;
   if (compiler) {
     const line = errorLine(compiler);

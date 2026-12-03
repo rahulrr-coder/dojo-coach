@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { allPassed, DEFAULT_SKILL, showWin, skillFor } from '../shared/skill';
+import { allPassed, DEFAULT_SKILL, isFailing, showWin, skillFor } from '../shared/skill';
+import { withTestRun } from '../shared/memory';
 import type { ChallengeMemory, HintRecord } from '../shared/memory';
 
 const hint = (h: Partial<HintRecord>): HintRecord => ({ at: 0, mode: 'debug', level: 1, category: 'logic', message: '', ...h });
 const mem = (hints: HintRecord[] = [], attempts: ChallengeMemory['attempts'] = []): ChallengeMemory => ({
   id: 'x', title: 't', language: 'java', firstSeen: 0, maxLevelUsed: 0, attempts, hints, replies: [],
 });
-const run = (passed: number, total: number) => ({ passed, total, text: '', selectedCase: null });
+const run = (passed: number, total: number, checksFailed = '') => ({ passed, total, text: '', checksFailed, selectedCase: null });
 const att = (passed: number, total: number) => ({ at: 0, passed, total, codeSnippet: '' });
 
 describe('skillFor', () => {
@@ -43,5 +44,23 @@ describe('showWin', () => {
     expect(showWin(run(15, 15), mem([hint({})]))).toBe(true);
     expect(showWin(run(15, 15), mem([], [att(3, 15), att(15, 15)]))).toBe(true);
     expect(showWin(run(15, 15), mem([], [att(15, 15)]))).toBe(false);
+  });
+});
+
+describe('required checks (banned functions)', () => {
+  const banned = run(15, 15, "Your code didn't pass all the required checks");
+  it('15/15 with a failed check is not solved and still failing', () => {
+    expect(allPassed(banned)).toBe(false);
+    expect(isFailing(banned)).toBe(true);
+    expect(isFailing(run(15, 15))).toBe(false);
+  });
+  it('no win screen for a failed check', () => {
+    expect(showWin(banned, mem([hint({ level: 2 })]))).toBe(false);
+  });
+  it('memory does not mark it solved', () => {
+    const m = withTestRun(mem(), 15, 15, '', 1, true);
+    expect(m.solvedAt).toBeUndefined();
+    expect(m.attempts[0].checksFailed).toBe(true);
+    expect(withTestRun(m, 15, 15, '', 2).solvedAt).toBe(2);
   });
 });

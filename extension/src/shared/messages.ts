@@ -40,6 +40,9 @@ export interface TestResult {
   passed: number;
   total: number;
   text: string;
+  // Dojo's "didn't pass all the required checks" text (e.g. a banned function), '' when none.
+  // Such a run is NOT solved even when passed === total.
+  checksFailed?: string;
   selectedCase: TestCase | null; // the test-case tab currently shown
 }
 
@@ -65,7 +68,7 @@ export type PanelMessage =
 export const PANEL_SOURCE = 'dojo-coach-panel';
 export type LayoutView = 'full' | 'pill' | 'closed';
 // `height`: the app's content height in px (full view only), so the frame can hug its content.
-export type LayoutMessage = { source: typeof PANEL_SOURCE; type: 'LAYOUT'; view: LayoutView; height?: number };
+export type LayoutMessage = { source: typeof PANEL_SOURCE; type: 'LAYOUT'; view: LayoutView; height?: number; wide?: boolean };
 
 // Page -> panel: the toolbar icon was clicked.
 export type PageToolbarMessage = { type: 'TOGGLE_OVERLAY' };

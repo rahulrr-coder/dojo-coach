@@ -31,14 +31,20 @@ export function skillFor(memory: ChallengeMemory | null): string {
   return DEFAULT_SKILL;
 }
 
+// Solved = every test passes AND Dojo's required checks (banned functions etc.) pass.
 export function allPassed(result: TestResult | null | undefined): boolean {
-  return !!result && result.total > 0 && result.passed === result.total;
+  return !!result && result.total > 0 && result.passed === result.total && !result.checksFailed;
+}
+
+// A run that still needs work: a failing test, or a failed required check.
+export function isFailing(result: TestResult | null | undefined): boolean {
+  return !!result && (result.passed < result.total || !!result.checksFailed);
 }
 
 // Win screen: the latest run passes everything and the student needed some help
 // or had at least one failing run first.
 export function showWin(result: TestResult | null | undefined, memory: ChallengeMemory | null): boolean {
   if (!allPassed(result) || !memory) return false;
-  const failedBefore = memory.attempts.some((a) => a.total > 0 && a.passed < a.total);
+  const failedBefore = memory.attempts.some((a) => a.total > 0 && (a.passed < a.total || !!a.checksFailed));
   return memory.hints.length > 0 || failedBefore;
 }

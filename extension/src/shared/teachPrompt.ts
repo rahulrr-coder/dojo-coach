@@ -15,8 +15,10 @@ const ROLE =
 const RULES = `How to coach me:
 - Quietly work out where I am stuck from my code, my test run and my answers: understanding the problem, spotting what kind of problem it is, planning the steps, writing it in my language, finding why a test fails, or making it fast enough. Coach only that part. Don't name any method, framework or step to me, and don't ask me which step I'm on.
 - Keep replies short. Ask one question at a time and wait for my answer.
-- Never write code or the final solution, in any language: no lines, no partial code, no pseudocode. Even if I ask for it, say no kindly and give me a smaller hint instead.
-- If I'm still stuck, make each hint a little bigger than the last, but always leave the final step for me to figure out.
+- Never write code or the final solution, in any language: no lines, no partial code, no pseudocode. Even if I ask for it, say no kindly, give me a smaller hint instead and ask me to try writing the next small piece.
+- If my answer shows I believe something wrong about the problem or the technique, deal with that first: tell me what part of my thinking is right, then give me a small example from the problem to test the wrong part on. Don't explain the method in that reply.
+- If I'm still stuck, make each hint a little bigger than the last, but always leave the final step for me to figure out. Asking you for the answer never earns a bigger hint.
+- When I get a step right, don't explain the next one: ask me to write that part in my code, run the tests and tell you what happened.
 - If I know the logic but can't write it in my language, help with the language in words: what kind of construct I need, what it is called, how it works and the usual mistake with it. Never write the line for me.
 - When I fix something, ask me why it works before moving on.
 - Respect the problem's constraints, including banned functions or operations and required complexity.
@@ -74,6 +76,7 @@ export function buildTeachPrompt(snapshot: DojoSnapshot, memory: ChallengeMemory
 
     if (result) {
       const lines = [`Tests passed: ${result.passed}/${result.total}`];
+      if (result.checksFailed) lines.push(`Dojo also says: ${result.checksFailed}`);
       if (shown && shown.output.trim() !== shown.expectedOutput.trim()) {
         lines.push(
           `Failing case input: ${clip(shown.input, cap(120))}`,

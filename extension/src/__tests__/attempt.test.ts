@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromSaved, isEdited, normalizeCode, observe, STARTER_DELAY_MS, type AttemptState } from '../shared/attempt';
+import { fromSaved, isEdited, isUnlocked, normalizeCode, observe, STARTER_DELAY_MS, type AttemptState } from '../shared/attempt';
 
 const STARTER = 'def f(arr):\n    # Your code here\n    return 0\n';
 const OWN = 'def f(arr):\n    return arr.index(max(arr))\n';
@@ -62,5 +62,27 @@ describe('try-it-first gate', () => {
     expect(normalizeCode(`${STARTER}# my idea\n\n`, 'python')).toBe(normalizeCode(STARTER, 'python'));
     expect(normalizeCode('int a; // note\n/* more */', 'java')).toBe(normalizeCode('int  a;', 'java'));
     expect(normalizeCode('a // 2', 'python')).not.toBe(normalizeCode('a // 3', 'python'));
+  });
+
+  it('never takes an empty editor as the starter', () => {
+    const s = watch([{ code: '' }, { code: '' }, { code: '' }, { code: STARTER }, { code: STARTER }]);
+    expect(s.starter).toBe(normalizeCode(STARTER, 'python'));
+  });
+
+  it('waits for the editor to settle before taking the starter', () => {
+    const s = watch([{ code: 'old problem code' }, { code: STARTER }]);
+    expect(s.starter).toBeNull();
+    expect(watch([{}, {}], s).starter).toBe(normalizeCode(STARTER, 'python'));
+  });
+
+  it('a boilerplate run right after loading does not unlock', () => {
+    const s = watch([{ code: '' }, { code: STARTER }, { running: true }, { score: '0/15' }]);
+    expect(s.unlocked).toBe(false);
+  });
+
+  it('locks again when the code is reset to the starter', () => {
+    const saved = fromSaved({ starter: normalizeCode(STARTER, 'python'), unlocked: true });
+    expect(isUnlocked(saved, OWN, 'python')).toBe(true);
+    expect(isUnlocked(saved, STARTER, 'python')).toBe(false);
   });
 });

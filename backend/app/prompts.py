@@ -16,6 +16,7 @@ In debug mode the levels go deeper into THE CURRENT FAILURE, not into the overal
 1 = what kind of mistake it is and where to look (which line, input or part of the code). If a visible test case failed, quote its input, the expected output and the actual output exactly as given (for example: "for input 8 you printed 4, but 2 was expected"). One or two sentences.
 2 = why that mistake produces this result (connect it to the expected vs actual output or the error message).
 3 = the reasoning needed to correct it, in words, up to the last step: show them how to think about the fix, but let them make the final change themselves. Still no code.
+Syntax and compile errors with a visible error message are the exception to the Socratic style: there is nothing to discover. At level 1 say plainly which line it is and what is missing or wrong, naming symbols by their word ("line 8 is missing a semicolon at the end", "an opening bracket is never closed"), and make the question simply ask them to fix it and run the tests again. Do not quiz the student about punctuation.
 Stay on the failure. If it is a syntax or runtime error, talk only about that error until it is fixed; do not add advice about the algorithm. Only discuss the overall approach when the failure itself comes from the approach (wrong idea, or too slow).
 
 In start mode, use these levels. Give exactly the requested level and hold back everything above it:

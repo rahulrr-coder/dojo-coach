@@ -3,7 +3,7 @@
 import os
 from functools import lru_cache
 
-from openai import OpenAI
+from openai import BadRequestError, OpenAI
 
 
 class LLMNotConfigured(RuntimeError):
@@ -31,11 +31,20 @@ def model_name() -> str:
     return model
 
 
+def reasoning_effort() -> str:
+    """Less model "thinking" means faster hints. Set OPENAI_REASONING_EFFORT to
+    change it, or to an empty value to leave the provider's default."""
+    return os.getenv("OPENAI_REASONING_EFFORT", "low").strip()
+
+
 def complete(messages: list[dict]) -> str:
     """Send chat messages and return the reply text (expected to be JSON)."""
-    response = _client().chat.completions.create(
-        model=model_name(),
-        messages=messages,
-        response_format={"type": "json_object"},
-    )
+    args = {"model": model_name(), "messages": messages, "response_format": {"type": "json_object"}}
+    effort = reasoning_effort()
+    try:
+        response = _client().chat.completions.create(**args, **({"reasoning_effort": effort} if effort else {}))
+    except BadRequestError as err:
+        if not effort or "reasoning" not in str(err).lower():
+            raise
+        response = _client().chat.completions.create(**args)  # this model has no such setting
     return response.choices[0].message.content or ""

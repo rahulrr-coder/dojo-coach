@@ -82,7 +82,7 @@ Change this contract only when both teammates agree, and update this file in the
 - **Vishal (`vishalm342`):** `extension/`: content scripts, side panel, local storage, cold re-solve.
 - **Rahul (`rahulrr-coder`):** `backend/`: FastAPI, prompts, no-code guard, diagnosis, tests, deployment.
 - Work on feature branches (`feat/extension-...`, `feat/backend-...`) and merge to `main` with a pull request. Stay inside your own folder; the API contract is the only shared piece.
-- v3: a coding agent builds the tasks in `docs/PLAN-v3.md` on feature branches (`feat/v3-<task>`), one pull request per task. Rahul and Vishal review and merge. Rahul connects Supabase on 4 Dec.
+- v3: one coding agent builds the tasks in `docs/PLAN-v3.md` in order on one branch, `feat/v3`, one commit per task, with one draft pull request into `main`. Rahul and Vishal review and merge. Rahul connects Supabase on 4 Dec.
 
 ## Architecture
 - `extension/`: content script (reads the Dojo DOM and Monaco), sidebar UI, local storage, cold re-solve scheduler
@@ -102,7 +102,7 @@ Change this contract only when both teammates agree, and update this file in the
 - HackerRank practice pages: `www.hackerrank.com/challenges/<slug>/problem`. Leave `/contests/*`, `/test/*` and anything that looks like an assessment alone.
 
 ## Task list
-Active: v3 tasks in `docs/PLAN-v3.md` (being written): contract and backend (phases, skill level), thinking-ladder UI, skill-level menu, profile and auth stub, site-adapter layer, LeetCode adapter, HackerRank adapter, skins and demo switcher, then Supabase and the end-to-end test on 4 Dec. Done: the v2 redesign V1–V9 (`docs/REDESIGN.md`, tested with `docs/TESTING.md`) and the earlier tasks in `docs/PLAN.md`. An agent given a task ID should read that section and follow "How an agent should work on a task".
+Active: v3 tasks S1–S8 in `docs/PLAN-v3.md`, in order: contract and backend (phases, skill level, site), thinking-ladder UI, skill level + profile + auth stub, site-adapter layer, skins and demo switcher, LeetCode adapter, HackerRank adapter, probe and docs. Then, on 4 Dec, the humans' morning steps in the same file (verify selectors, Supabase, end-to-end test, demo video). Done: the v2 redesign V1–V9 (`docs/REDESIGN.md`, tested with `docs/TESTING.md`) and the earlier tasks in `docs/PLAN.md`. An agent given a task ID should read that section and follow "How an agent should work on a task".
 
 ## Working agreements
 - Keep the code simple. Choose the plainest approach that works by the deadline.

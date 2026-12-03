@@ -10,6 +10,7 @@ import {
   type CoachResponse,
   type Mode,
 } from './api';
+import { introCopy } from '../shared/introCopy';
 import { buildTeachPrompt } from '../shared/teachPrompt';
 import { loadThread, saveThread, toSaved, type Entry, type Thread } from '../shared/thread';
 import { buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
@@ -29,10 +30,14 @@ export function Coach({
   snapshot,
   memory,
   locked = false,
+  onBusy,
+  onYourTurn,
 }: {
   snapshot: DojoSnapshot;
   memory: ChallengeMemory | null;
   locked?: boolean;
+  onBusy?: (busy: boolean) => void;
+  onYourTurn?: () => void;
 }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -82,6 +87,10 @@ export function Coach({
     if (!challengeId || loadedFor !== challengeId) return;
     void saveThread(challengeId, toSaved(thread, entries, draft));
   }, [challengeId, loadedFor, thread, entries, draft]);
+
+  useEffect(() => {
+    onBusy?.(loading);
+  }, [loading, onBusy]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -175,12 +184,15 @@ export function Coach({
       ? shownCase
       : null;
 
+  const intro = introCopy(snapshot, freshFailure);
+
   return (
     <section className="coach">
       {entries.length === 0 && !loading && !locked && (
         <div className="intro">
-          <p className="intro-title">{freshFailure ? 'Tests failing? Let’s find out why.' : 'Stuck? I’ll point you to the next step.'}</p>
-          <p className="intro-sub">I guide you there. I never write the code.</p>
+          {intro.label && <p className="intro-label">{intro.label}</p>}
+          <p className="intro-title">{intro.title}</p>
+          <p className="intro-sub">{intro.sub}</p>
         </div>
       )}
 
@@ -232,13 +244,18 @@ export function Coach({
               level={entry.level}
               footer={
                 live && thread && i === recent.length - 1 && entry.mode === thread.mode ? (
-                  deeper ? (
-                    <button type="button" className="deeper" disabled={loading} onClick={() => void ask(deeper)}>
-                      Still stuck? Show a bigger hint
+                  <>
+                    <button type="button" className="primary fix-it" onClick={() => onYourTurn?.()}>
+                      I'll fix it myself
                     </button>
-                  ) : (
-                    <span className="last-hint">That was the last hint. Your move.</span>
-                  )
+                    {deeper ? (
+                      <button type="button" className="deeper" disabled={loading} onClick={() => void ask(deeper)}>
+                        Still stuck? Bigger hint
+                      </button>
+                    ) : (
+                      <span className="last-hint">That was the last hint. Your move.</span>
+                    )}
+                  </>
                 ) : null
               }
             />
@@ -272,27 +289,34 @@ export function Coach({
                 if (draft.trim() && !loading) void ask(thread, draft);
               }
             }}
-            placeholder="Reply to the coach…"
+            placeholder="Think out loud: what do you see?"
             rows={1}
             maxLength={2000}
             disabled={loading}
           />
-          <button type="submit" className="primary send" disabled={loading || !draft.trim()}>
-            Send
+          <button type="submit" className="primary send" aria-label="Send" disabled={loading || !draft.trim()}>
+            ↑
           </button>
         </form>
       )}
 
       <div className="teach">
-        <button
-          type="button"
-          className="link quiet"
-          disabled={locked || !hasChallenge}
-          onClick={() => void copyPrompt()}
-          title="Copies a tutoring prompt for ChatGPT, Gemini or any AI. It's a better way to use AI, not a lock: if you ask it for the answer, it may give in."
-        >
-          {copied ? 'Copied' : 'Prefer your own AI? Copy a tutor prompt'}
-        </button>
+        <div className="foot-row">
+          <span className="foot-note">never writes your code</span>
+          <button
+            type="button"
+            className="link quiet copy-btn"
+            disabled={locked || !hasChallenge}
+            onClick={() => void copyPrompt()}
+            title="Copies a tutoring prompt for ChatGPT, Gemini or any AI. It's a better way to use AI, not a lock: if you ask it for the answer, it may give in."
+          >
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+              <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1" />
+            </svg>
+            {copied ? 'Copied' : 'Copy prompt for another AI'}
+          </button>
+        </div>
         {manualPrompt && (
           <>
             <p className="muted small">Couldn't copy automatically: select and copy this text.</p>
@@ -363,7 +387,7 @@ function ReplyCard({
       <p className="prewrap">{reply.message}</p>
       {reply.question && (
         <div className="next-step">
-          <span className="next-step-label">Your next step</span>
+          <span className="next-step-label">Your move</span>
           <p>{reply.question}</p>
         </div>
       )}

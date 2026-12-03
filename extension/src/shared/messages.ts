@@ -58,3 +58,11 @@ export interface DojoSnapshot {
 export type PanelMessage =
   | { type: 'DOJO_SNAPSHOT'; snapshot: DojoSnapshot }
   | { type: 'DOJO_GET_SNAPSHOT' };
+
+// iframe (overlay panel) -> Dojo page, via window.parent.postMessage. Layout only: no student data.
+export const PANEL_SOURCE = 'dojo-coach-panel';
+export type LayoutView = 'full' | 'pill' | 'closed';
+export type LayoutMessage = { source: typeof PANEL_SOURCE; type: 'LAYOUT'; view: LayoutView };
+
+// Page -> panel: the toolbar icon was clicked.
+export type PageToolbarMessage = { type: 'TOGGLE_OVERLAY' };

@@ -7,6 +7,7 @@ import { ComparisonCard, DueCards } from './ResolveCards';
 import { attemptTrail, type ChallengeMemory } from '../shared/memory';
 import type { DojoSnapshot, PanelMessage } from '../shared/messages';
 import { LANGUAGE_LABELS } from '../shared/language';
+import { isOverlay, sendLayout } from '../shared/layout';
 import './styles.css';
 
 type Status = 'loading' | 'ready' | 'not-connected';
@@ -17,6 +18,7 @@ export function App() {
   const activeTabId = useRef<number | null>(null);
   const memory = useChallengeMemory(status === 'ready' ? snapshot : null);
   const resolve = useResolve(status === 'ready' ? snapshot : null, memory);
+  const [busy, setBusy] = useState(false); // a coach request is in flight
 
   useEffect(() => {
     // Ask the active tab's content script for its current state.
@@ -61,6 +63,7 @@ export function App() {
 
   return (
     <main>
+      <div className={busy ? 'hairline busy' : 'hairline'} aria-hidden="true" />
       <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null} />
       {status === 'loading' && <p className="muted">Connecting to the Dojo tab…</p>}
       {status === 'not-connected' && (
@@ -78,7 +81,15 @@ export function App() {
       )}
       <DueCards items={resolve.dueOthers} />
       {status === 'ready' && snapshot && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
-      {status === 'ready' && snapshot && <Coach snapshot={snapshot} memory={memory} locked={resolve.locked} />}
+      {status === 'ready' && snapshot && (
+        <Coach
+          snapshot={snapshot}
+          memory={memory}
+          locked={resolve.locked}
+          onBusy={setBusy}
+          onYourTurn={() => sendLayout('pill')}
+        />
+      )}
     </main>
   );
 }
@@ -103,6 +114,16 @@ function Header({ snapshot, memory }: { snapshot: DojoSnapshot | null; memory: C
             </span>
           )}
           {snapshot && <TestChip snapshot={snapshot} />}
+          {isOverlay() && (
+            <>
+              <button type="button" className="win-btn" aria-label="Minimise" onClick={() => sendLayout('pill')}>
+                –
+              </button>
+              <button type="button" className="win-btn" aria-label="Close" onClick={() => sendLayout('closed')}>
+                ×
+              </button>
+            </>
+          )}
         </div>
       </div>
       {challenge && (

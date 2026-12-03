@@ -10,7 +10,6 @@ import {
   ISOLATED_SOURCE,
   MAIN_SOURCE,
   type Challenge,
-  type DebugDump,
   type DojoSnapshot,
   type IsolatedToMain,
   type PanelMessage,
@@ -224,26 +223,6 @@ function buildSnapshot(): DojoSnapshot {
   };
 }
 
-// ---- Debug dump (developer-only, answers the panel's Developer button) ----
-function debugDump(): DebugDump {
-  const label = findLabel();
-  const leftPaneHtml = label ? findLeftPane(label.el).outerHTML : null;
-
-  // Climb from the banner until the test-case panel is included (max 8 levels).
-  let testResultHtml: string | null = null;
-  const banner = findText((t) => TEST_RESULT_RE.test(t));
-  let el = banner?.parentElement ?? null;
-  for (let i = 0; el && el !== document.body && i < 8; i++, el = el.parentElement) {
-    const text = innerText(el);
-    testResultHtml = el.outerHTML;
-    if (/expected output/i.test(text) || text.includes(HIDDEN_CASE_TEXT)) break;
-  }
-
-  console.log('[dojo-coach] left pane outerHTML:\n', leftPaneHtml ?? '(Challenge #N label not found)');
-  console.log('[dojo-coach] test result outerHTML:\n', testResultHtml ?? '("You have passed" text not found)');
-  return { leftPaneHtml, testResultHtml };
-}
-
 // ---- Sending to the side panel ---------------------------------------------
 function extensionAlive(): boolean {
   return !!chrome.runtime?.id; // false after the extension is reloaded
@@ -304,8 +283,6 @@ observer.observe(document.body, { childList: true, subtree: true, characterData:
 chrome.runtime.onMessage.addListener((msg: PanelMessage, _sender, sendResponse) => {
   if (msg?.type === 'DOJO_GET_SNAPSHOT') {
     sendResponse(isWorkoutPage() ? buildSnapshot() : null);
-  } else if (msg?.type === 'DOJO_DEBUG_DUMP') {
-    sendResponse(isWorkoutPage() ? debugDump() : { leftPaneHtml: null, testResultHtml: null });
   }
 });
 

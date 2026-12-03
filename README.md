@@ -79,8 +79,7 @@ Build options (environment variables for `npm run build`):
 | Variable | Effect |
 |---|---|
 | `VITE_BACKEND_URL` | Backend to call (default `http://localhost:8000`) |
-| `VITE_DEMO_MODE=true` | Cold re-solve comes back after 2 minutes instead of 48 hours |
-| `VITE_SHOW_DEBUG=true` | Shows a Developer section (debug dump, your code, demo-mode toggle) |
+| `VITE_DEMO_MODE=true` | Cold re-solve comes back after 2 minutes instead of 48 hours (for the showcase and demo video; fixed at build time) |
 
 ## Features
 

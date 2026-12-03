@@ -17,8 +17,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
 export const RESOLVE_PREFIX = 'dc:resolve:';
-export const DEMO_KEY = 'dc:demoMode';
-// `VITE_DEMO_MODE=true npm run build` makes demo mode (2 minutes) the default.
+// `VITE_DEMO_MODE=true npm run build` turns on demo mode (2 minutes instead of 48 hours).
+// It is fixed at build time: the showcase build sets it, a normal build does not.
 export const DEFAULT_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
 export const resolveKey = (id: string) => `${RESOLVE_PREFIX}${id}`;
@@ -103,13 +103,4 @@ export async function loadAllResolves(): Promise<Record<string, ResolveRecord>> 
     if (key.startsWith(RESOLVE_PREFIX)) out[key.slice(RESOLVE_PREFIX.length)] = value as ResolveRecord;
   }
   return out;
-}
-
-export async function loadDemoMode(): Promise<boolean> {
-  const stored = await chrome.storage.local.get(DEMO_KEY);
-  return typeof stored[DEMO_KEY] === 'boolean' ? (stored[DEMO_KEY] as boolean) : DEFAULT_DEMO_MODE;
-}
-
-export async function saveDemoMode(on: boolean): Promise<void> {
-  await chrome.storage.local.set({ [DEMO_KEY]: on });
 }

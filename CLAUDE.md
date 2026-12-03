@@ -5,8 +5,9 @@ Read this at the start of every session. It is the source of truth for what we a
 ## What we're building
 A browser extension (plus a small backend) that coaches Kalvium students on Dojo coding problems **without ever giving them code**. Team Fable, Kalvium SolveX 2026.
 
-- Build window ends: **3 Dec 2026, 6 PM IST**. Showcase: 4 Dec.
-- No new features after **3 Dec, 3 PM**. After that, only fixes, tests, README and the demo video.
+- Submission (extended): **4 Dec 2026, 10 AM IST**. Showcase: 4 Dec, live pitch on Google Meet plus a recorded demo video.
+- No new features after **4 Dec, 6 AM IST**. After that, only fixes, tests, README and the demo video.
+- **Current work: the v2 overlay redesign in `docs/REDESIGN.md` (tasks V1–V9), tested with `docs/TESTING.md`.**
 
 ## Hard rules (never break)
 1. **Never show code or the full solution to the student**, at any hint level. The backend must run a guard that rejects model replies containing code.
@@ -22,7 +23,7 @@ A browser extension (plus a small backend) that coaches Kalvium students on Dojo
 3. **Failure diagnosis:** categories `syntax`, `runtime`, `logic`, `edge_case`, `efficiency`, `constraint_violation`, `unknown`. Unknown asks for more evidence instead of guessing.
 4. **Attempt memory:** per challenge, store code snapshot, test run, diagnosis, hints shown and student replies. Send a short summary (not full history) to the backend so hints don't repeat.
 5. **Cold re-solve:** a challenge that needed level 2 or 3 help comes back after 48 hours, with coaching locked until the student attempts it alone. Compare with the first time. A demo mode uses 2 minutes instead of 48 hours.
-6. **SolveX deliverables:** deployed backend with `/health`, latency and error logging, pytest tests (guard and response format), README, backup demo video.
+6. **SolveX deliverables:** backend with `/health`, latency and error logging (a local backend is fine: the organisers accepted a local demo, no deployment needed), pytest tests (guard and response format), README, backup demo video.
 
 ## Out of scope (do not build)
 Dashboards, mentor views, accounts, a cloud database, leaderboards, points, streaks, BYOK, coding sites other than Dojo, RAG or vector DBs, fine-tuning, a Web Store release. If one of these seems needed, ask first.
@@ -51,11 +52,11 @@ Change this contract only when both teammates agree, and update this file in the
 ## Tech stack (decided 1 Dec 2026)
 - **Browser:** Chrome, Manifest V3, installed with "Load unpacked". Firefox is not a target for the MVP.
 - **Extension:** React + TypeScript + Vite.
-  - The UI is a Chrome **side panel** (`chrome.sidePanel`).
+  - The UI is an **in-page overlay** on Dojo workouts (v2, `docs/REDESIGN.md`): an auto icon, a scan animation and a frosted panel that embeds the app page in an iframe inside a shadow root. The Chrome **side panel** (`chrome.sidePanel`) renders the same app as a fallback.
   - Two content scripts on `kalvium.community/dojo/*`: one in the `MAIN` world reads Monaco (`window.monaco`) and posts the code with `window.postMessage`; one in the isolated world reads the DOM, listens for those messages, watches changes with a MutationObserver, and forwards everything to the side panel.
   - Storage: `chrome.storage.local`.
 - **Backend:** Python 3.11+, FastAPI, Pydantic, `openai` SDK, pytest. The OpenAI key lives only in the backend `.env` (never committed). Model name comes from an env variable.
-- **Hosting:** not decided yet. Keep the backend deployable anywhere (a `requirements.txt`, port from `$PORT`, CORS open to the extension).
+- **Hosting:** not needed for SolveX (local demo). Still keep the backend deployable anywhere (a `requirements.txt`, port from `$PORT`, CORS open to the extension).
 
 ## Team and ownership
 - **Vishal (`vishalm342`):** `extension/`: content scripts, side panel, local storage, cold re-solve.
@@ -74,7 +75,7 @@ Change this contract only when both teammates agree, and update this file in the
 - Known Dojo issue: the empty-input test can crash inside Dojo's own starter code (`input()` on a missing line). Use it as a demo example and treat such errors as possibly not the student's fault.
 
 ## Task list
-Remaining work is broken into tasks (U1, M1, R1, H1, D1, T1) in `docs/PLAN.md`, with files, steps and done-criteria for each. An agent given a task ID should read that section and follow "How an agent should work on a task".
+Active: the v2 redesign tasks V1–V9 in `docs/REDESIGN.md`; test with `docs/TESTING.md`. Earlier tasks (U1, M1, R1, H1, D1, T1, all done) are in `docs/PLAN.md`, with files, steps and done-criteria for each. An agent given a task ID should read that section and follow "How an agent should work on a task".
 
 ## Working agreements
 - Keep the code simple. Choose the plainest approach that works by the deadline.
@@ -106,3 +107,4 @@ Add one dated line per session for decisions or changes in direction (newest las
 - 2026-12-03: `feat/kalvium-logo-no-accents`: logo recoloured to Kalvium red `#EF3837` (read from Kalvium's own logo) with Dojo gold `#F0B847` spark, flat, transparent; Kalvium's "K" mark is not copied. Removed the coloured left-border accents on coach cards and cold re-solve cards/banner.
 - 2026-12-03: `chore/remove-developer-section`: removed the panel's Developer section (debug dump, code/ID view, demo-mode toggle), the `DOJO_DEBUG_DUMP` message and `VITE_SHOW_DEBUG`. Demo mode is now set only at build time by `VITE_DEMO_MODE=true` (no stored `dc:demoMode` override).
 - 2026-12-03: `feat/next-step-ux` (Rahul): Kalvium-themed, decluttered panel. Light only; Kalvium red `#EF3837` for the one main action and the "Your next step" box, Dojo gold for the 3-step hint bar. One contextual main button ("Why did it fail?" after a fresh failing run, else "Get a hint"); a deeper hint is "Still stuck? Show a bigger hint" inside the latest card (same failure goes one level deeper instead of repeating level 1). Only the latest exchange is shown; older hints fold behind one "N earlier hints" toggle. "Problem details" removed; the failing test or compiler error shows only after a failing run and hides once the code changes. Editing after a run shows "run the tests again" instead of diagnosing old code (`extension/src/shared/nextStep.ts`). "Observed" pill removed; a debug guess is still flagged "best guess" (hard rule 2). Backend prompt: syntax/compile errors get a plain line-and-fix answer, no punctuation quiz.
+- 2026-12-03: Submission extended to 4 Dec 10 AM IST (feature freeze 4 Dec 6 AM); no deployment needed, local demo + Meet pitch. Approved the v2 overlay redesign (`docs/REDESIGN.md`, mockup linked there): auto icon on the editor, full-page scan, frosted ink panel with Kalvium red and Dojo gold, terminal-style thinking log, "I'll fix it myself" pill with auto-reopen, win screen, copy-prompt kept as small footer text. Test plan in `docs/TESTING.md`. Pitch line: Dojo Coach is Dojo's support wheels.

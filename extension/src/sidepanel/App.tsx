@@ -12,6 +12,7 @@ import { attemptTrail, type ChallengeMemory } from '../shared/memory';
 import type { DojoSnapshot, PanelMessage } from '../shared/messages';
 import { LANGUAGE_LABELS } from '../shared/language';
 import { isOverlay, sendLayout } from '../shared/layout';
+import { HOST_SOURCE, type HostViewMessage, type WhoAmIMessage } from '../shared/messages';
 import { TeachFooter } from './TeachFooter';
 import './styles.css';
 
@@ -38,6 +39,25 @@ export function App() {
     sendLayout('closed');
   };
 
+  // Overlay only: the page tells us when it opens or closes the frame, and Esc minimises.
+  useEffect(() => {
+    if (!isOverlay()) return;
+    const onHost = (e: MessageEvent) => {
+      const d = e.data as Partial<HostViewMessage> | null;
+      if (e.source !== window.parent || d?.source !== HOST_SOURCE || d.type !== 'VIEW') return;
+      setViewState('full'); // opened or closed from outside: always start from the full view
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setView('pill');
+    };
+    window.addEventListener('message', onHost);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('message', onHost);
+      window.removeEventListener('keydown', onKey);
+    };
+  });
+
   // While the student fixes their code, a new test run brings the panel back by itself.
   useEffect(() => {
     if (view === 'pill' && sig !== pillSig.current) {
@@ -49,15 +69,21 @@ export function App() {
   useEffect(() => {
     // Ask the active tab's content script for its current state.
     async function loadActiveTab() {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      activeTabId.current = tab?.id ?? null;
-      if (tab?.id === undefined) {
+      // In the overlay, "the tab" is the one this iframe lives in, not the active one.
+      let tabId: number | undefined;
+      if (isOverlay()) {
+        tabId = ((await chrome.runtime.sendMessage({ type: 'WHO_AM_I' } satisfies WhoAmIMessage)) as number | null) ?? undefined;
+      } else {
+        tabId = (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+      }
+      activeTabId.current = tabId ?? null;
+      if (tabId === undefined) {
         setSnapshot(null);
         setStatus('not-connected');
         return;
       }
       try {
-        const res = (await chrome.tabs.sendMessage(tab.id, {
+        const res = (await chrome.tabs.sendMessage(tabId, {
           type: 'DOJO_GET_SNAPSHOT',
         } satisfies PanelMessage)) as DojoSnapshot | null;
         setSnapshot(res);
@@ -79,7 +105,7 @@ export function App() {
 
     const onActivated = () => void loadActiveTab();
     chrome.runtime.onMessage.addListener(onMessage);
-    chrome.tabs.onActivated.addListener(onActivated);
+    if (!isOverlay()) chrome.tabs.onActivated.addListener(onActivated);
     void loadActiveTab();
     return () => {
       chrome.runtime.onMessage.removeListener(onMessage);

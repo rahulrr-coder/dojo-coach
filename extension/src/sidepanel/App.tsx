@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { BUILD_ID } from '../shared/build';
 import { Coach } from './Coach';
+import { WinCard } from './WinCard';
+import { failureSignature } from '../shared/nextStep';
+import { showWin } from '../shared/skill';
+import { DEFAULT_DEMO_MODE, firstDelay, timeUntil } from '../shared/resolve';
 import { useChallengeMemory } from './useMemory';
 import { useResolve } from './useResolve';
 import { ComparisonCard, DueCards } from './ResolveCards';
@@ -8,6 +12,7 @@ import { attemptTrail, type ChallengeMemory } from '../shared/memory';
 import type { DojoSnapshot, PanelMessage } from '../shared/messages';
 import { LANGUAGE_LABELS } from '../shared/language';
 import { isOverlay, sendLayout } from '../shared/layout';
+import { TeachFooter } from './TeachFooter';
 import './styles.css';
 
 type Status = 'loading' | 'ready' | 'not-connected';
@@ -19,6 +24,27 @@ export function App() {
   const memory = useChallengeMemory(status === 'ready' ? snapshot : null);
   const resolve = useResolve(status === 'ready' ? snapshot : null, memory);
   const [busy, setBusy] = useState(false); // a coach request is in flight
+  const [view, setViewState] = useState<'full' | 'pill'>('full');
+  const sig = snapshot ? failureSignature(snapshot) : '';
+  const pillSig = useRef('');
+
+  const setView = (next: 'full' | 'pill') => {
+    if (next === 'pill') pillSig.current = sig; // a new run after this moment reopens the panel
+    setViewState(next);
+    sendLayout(next);
+  };
+  const close = () => {
+    setViewState('full');
+    sendLayout('closed');
+  };
+
+  // While the student fixes their code, a new test run brings the panel back by itself.
+  useEffect(() => {
+    if (view === 'pill' && sig !== pillSig.current) {
+      setViewState('full');
+      sendLayout('full');
+    }
+  }, [view, sig]);
 
   useEffect(() => {
     // Ask the active tab's content script for its current state.
@@ -61,10 +87,46 @@ export function App() {
     };
   }, []);
 
+  const overlay = isOverlay();
+  if (view === 'pill' && overlay) {
+    return (
+      <div className="turn-pill">
+        <img src="icons/logo.svg" alt="" width={28} height={28} />
+        <div className="turn-text">
+          <strong>Your turn</strong>
+          <span>Fix it, then Run Tests. I'm watching.</span>
+        </div>
+        <button type="button" className="primary" onClick={() => setView('full')}>
+          Open
+        </button>
+      </div>
+    );
+  }
+
+  const ready = status === 'ready' && snapshot;
+  const win = !!ready && showWin(snapshot.testResult, memory) && resolve.current?.status !== 'passed';
+  const resolveNote =
+    memory && memory.maxLevelUsed >= 2 && !resolve.current
+      ? `This one comes back in ${timeUntil(firstDelay(DEFAULT_DEMO_MODE))} for a cold re-solve, to see if it stuck.`
+      : '';
+
   return (
     <main>
+      {view === 'pill' && (
+        <div className="turn-banner">
+          <span>
+            <strong>Your turn.</strong> Fix it, then Run Tests. I'm watching.
+          </span>
+          <button type="button" className="link" onClick={() => setView('full')}>
+            Open
+          </button>
+        </div>
+      )}
       <div className={busy ? 'hairline busy' : 'hairline'} aria-hidden="true" />
-      <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null} />
+      <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null}
+        onMinimise={() => setView('pill')}
+        onClose={close}
+      />
       {status === 'loading' && <p className="muted">Connecting to the Dojo tab…</p>}
       {status === 'not-connected' && (
         <p className="muted">
@@ -80,21 +142,37 @@ export function App() {
         </p>
       )}
       <DueCards items={resolve.dueOthers} />
-      {status === 'ready' && snapshot && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
-      {status === 'ready' && snapshot && (
+      {ready && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
+      {ready && !win && (
         <Coach
           snapshot={snapshot}
           memory={memory}
           locked={resolve.locked}
           onBusy={setBusy}
-          onYourTurn={() => sendLayout('pill')}
+          onYourTurn={() => setView('pill')}
         />
+      )}
+      {ready && win && memory && snapshot.testResult && (
+        <>
+          <WinCard result={snapshot.testResult} memory={memory} resolveNote={resolveNote} />
+          <TeachFooter snapshot={snapshot} memory={memory} locked={resolve.locked} resetKey={snapshot.challengeKey} />
+        </>
       )}
     </main>
   );
 }
 
-function Header({ snapshot, memory }: { snapshot: DojoSnapshot | null; memory: ChallengeMemory | null }) {
+function Header({
+  snapshot,
+  memory,
+  onMinimise,
+  onClose,
+}: {
+  snapshot: DojoSnapshot | null;
+  memory: ChallengeMemory | null;
+  onMinimise: () => void;
+  onClose: () => void;
+}) {
   const challenge = snapshot?.challenge ?? null;
   // title is "Challenge #N: <first sentence>"; the label is shown separately.
   const summary = challenge ? challenge.title.replace(challenge.label, '').replace(/^[\s:.-]+/, '') : '';
@@ -116,10 +194,10 @@ function Header({ snapshot, memory }: { snapshot: DojoSnapshot | null; memory: C
           {snapshot && <TestChip snapshot={snapshot} />}
           {isOverlay() && (
             <>
-              <button type="button" className="win-btn" aria-label="Minimise" onClick={() => sendLayout('pill')}>
+              <button type="button" className="win-btn" aria-label="Minimise" onClick={onMinimise}>
                 –
               </button>
-              <button type="button" className="win-btn" aria-label="Close" onClick={() => sendLayout('closed')}>
+              <button type="button" className="win-btn" aria-label="Close" onClick={onClose}>
                 ×
               </button>
             </>

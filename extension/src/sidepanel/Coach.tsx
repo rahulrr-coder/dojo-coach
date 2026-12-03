@@ -14,7 +14,7 @@ import { thinkingSteps } from '../shared/thinking';
 import { ThinkingLog } from './ThinkingLog';
 import { useTypewriter } from './useTypewriter';
 import { introCopy } from '../shared/introCopy';
-import { buildTeachPrompt } from '../shared/teachPrompt';
+import { TeachFooter } from './TeachFooter';
 import { loadThread, saveThread, toSaved, type Entry, type Thread } from '../shared/thread';
 import { buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
 
@@ -47,8 +47,6 @@ export function Coach({
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [manualPrompt, setManualPrompt] = useState('');
   // The facts shown while waiting, and how long the wait took (set when the reply lands).
   const [thinking, setThinking] = useState<{ steps: string[]; done: boolean; seconds: number } | null>(null);
   // Only the newest reply types itself out; restored threads render instantly.
@@ -72,8 +70,6 @@ export function Coach({
     setEntries([]);
     setDraft('');
     setError('');
-    setCopied(false);
-    setManualPrompt('');
     setThinking(null);
     setTypingReply(null);
     setLoadedFor('');
@@ -140,20 +136,6 @@ export function Coach({
       setError(err instanceof CoachError ? err.message : `Unexpected error: ${String(err)}`);
     } finally {
       setLoading(false);
-    }
-  }
-
-  // Must run straight from the click so the browser allows the clipboard write.
-  async function copyPrompt() {
-    const text = buildTeachPrompt(snapshot, memory);
-    try {
-      await navigator.clipboard.writeText(text);
-      setManualPrompt('');
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-      setManualPrompt(text); // show it so the student can select and copy it
     }
   }
 
@@ -319,30 +301,7 @@ export function Coach({
         </form>
       )}
 
-      <div className="teach">
-        <div className="foot-row">
-          <span className="foot-note">never writes your code</span>
-          <button
-            type="button"
-            className="link quiet copy-btn"
-            disabled={locked || !hasChallenge}
-            onClick={() => void copyPrompt()}
-            title="Copies a tutoring prompt for ChatGPT, Gemini or any AI. It's a better way to use AI, not a lock: if you ask it for the answer, it may give in."
-          >
-            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-              <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
-              <path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1" />
-            </svg>
-            {copied ? 'Copied' : 'Copy prompt for another AI'}
-          </button>
-        </div>
-        {manualPrompt && (
-          <>
-            <p className="muted small">Couldn't copy automatically: select and copy this text.</p>
-            <textarea className="manual-prompt" readOnly value={manualPrompt} rows={6} onFocus={(e) => e.currentTarget.select()} />
-          </>
-        )}
-      </div>
+      <TeachFooter snapshot={snapshot} memory={memory} locked={locked} resetKey={challengeId} />
     </section>
   );
 }

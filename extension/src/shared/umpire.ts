@@ -1,4 +1,5 @@
-// UMPIRE: the problem-solving method every hint follows. Each hint teaches one step.
+// UMPIRE: the problem-solving method every hint follows internally. Each hint teaches
+// one step; the step is stored but never shown to the student.
 
 export type Stage = 'understand' | 'match' | 'plan' | 'implement' | 'review' | 'evaluate';
 
@@ -25,10 +26,4 @@ export function isStage(value: unknown): value is Stage {
 export function stageInfo(stage: Stage): StageInfo & { number: number } {
   const index = STAGES.findIndex((s) => s.key === stage);
   return { ...STAGES[index], number: index + 1 };
-}
-
-// "Step 2 of 6 · Match"
-export function stageChipText(stage: Stage): string {
-  const info = stageInfo(stage);
-  return `Step ${info.number} of ${STAGES.length} · ${info.label}`;
 }

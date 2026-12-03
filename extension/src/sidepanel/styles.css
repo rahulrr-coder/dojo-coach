@@ -752,3 +752,67 @@ button.copy-btn {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- V3 thinking log ---- */
+.think-log {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--border);
+  font: 400 12px/1.7 var(--font-mono);
+  color: var(--muted);
+}
+
+.think-head {
+  color: var(--gold);
+}
+
+.think-line {
+  animation: think-rise 120ms ease-out both;
+  overflow-wrap: anywhere;
+}
+
+.think-ok {
+  color: var(--pass);
+}
+
+.think-caret {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  margin-top: 2px;
+  background: var(--gold);
+  vertical-align: text-bottom;
+  animation: think-blink 1s steps(2) infinite;
+}
+
+button.think-summary {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 2px 0;
+  font: 400 12px/1.5 var(--font-mono);
+  color: var(--faint);
+}
+
+button.think-summary:hover:not(:disabled) {
+  color: var(--muted);
+  background: none;
+}
+
+@keyframes think-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes think-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.card {
+  cursor: default;
+}

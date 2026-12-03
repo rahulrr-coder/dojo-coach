@@ -3,30 +3,43 @@
 Read this at the start of every session. It is the source of truth for what we are building. If a request conflicts with it, point that out before writing code.
 
 ## What we're building
-A browser extension (plus a small backend) that coaches Kalvium students on Dojo coding problems **without ever giving them code**. Team Fable, Kalvium SolveX 2026.
+A browser extension (plus a small backend) that coaches students on coding problems **without ever giving them code**. It was built for Kalvium's Dojo and now also runs on LeetCode and HackerRank, with a skin for each site. Team Fable, Kalvium SolveX 2026.
 
-- Submission (extended): **4 Dec 2026, 10 AM IST**. Showcase: 4 Dec, live pitch on Google Meet plus a recorded demo video.
-- No new features after **4 Dec, 6 AM IST**. After that, only fixes, tests, README and the demo video.
-- **Current work: the v2 overlay redesign in `docs/REDESIGN.md` (tasks V1–V9), tested with `docs/TESTING.md`.**
+- Submission: **4 Dec 2026, 1 PM IST**. Showcase: live pitch on Google Meet plus a recorded demo video.
+- Timeline: build v3 overnight (3–4 Dec). Morning of 4 Dec: Rahul connects Supabase, end-to-end test on all three sites, record the demo video.
+- No new features after **4 Dec, 11 AM IST**. After that, only fixes, tests, README and the demo video.
+- **Current work: v3 (thinking ladder, skill levels, LeetCode + HackerRank adapters and skins, sign-in and profile). See "v3 scope" below; task details go in `docs/PLAN-v3.md`.** The v2 overlay (`docs/REDESIGN.md`) is done and stays.
 
 ## Hard rules (never break)
 1. **Never show code or the full solution to the student**, at any hint level. The backend must run a guard that rejects model replies containing code.
 2. **Diagnose from evidence.** Label every diagnosis as `observed` (seen on the page) or `likely` (a hypothesis). Never claim to know hidden test cases.
-3. **Student data stays local.** Code and attempt history live in the extension's local storage. The backend stores nothing.
-4. **No API keys in the extension.** All model calls go through the backend.
-5. **Don't read Dojo hints the student hasn't opened.** Only use hints already revealed.
-6. **All four Dojo languages:** Python, C++, Java and JavaScript (Node.js). The no-code guard must block code in every one of them.
+3. **Code and conversations stay local.** Code, coach threads and attempt history live only in `chrome.storage.local`. The backend stores nothing. The only data that may leave the browser is the profile (display name, email, skill level) and per-platform solved counts, sent to Supabase once it is connected. Never code, hints or replies.
+4. **No model API keys in the extension.** All model calls go through the backend. Supabase's public anon key is allowed in the extension, because row-level security protects the tables.
+5. **Don't read hints the student hasn't opened**, on any site. Only use hints already revealed. Never click anything on the host page.
+6. **Four languages everywhere:** Python, C++, Java and JavaScript (Node.js). The no-code guard must block code in every one of them. On LeetCode or HackerRank, any other language gets a short "not supported yet" note instead of coaching.
+7. **Practice pages only.** Never act on tests, contests or assessments: Dojo belt tests, LeetCode `/contest/*`, HackerRank `/contests/*`, `/test/*` and any proctored assessment. The content scripts stay completely idle there (no DOM reading, no editor polling, no icon).
 
-## MVP scope (must have)
+## v3 scope (build now)
+1. **Thinking ladder (start mode).** Replaces start mode's 3 levels with phases the student moves through in order: `understand` → `brute_force` → `optimise` → `plan` → `build`. The coach asks for the brute force first and celebrates it before talking about anything faster. A phase opens only when the student has shown the previous one in their own words: the backend sets `phase_done: true` when the reply shows it. "Bigger hint" goes deeper inside the current phase (levels 1–3) and never jumps to the next one. The panel shows a small 5-step progress bar with the current phase in gold. Debug mode ("Why did it fail?") keeps its 3 levels, unchanged.
+2. **Skill level.** The student picks Beginner, Intermediate or Advanced on first open (changeable later in the profile). It changes how the coach talks, never what it gives away:
+   - Beginner: plain words, defines every term, small concrete examples from the problem, smaller steps, offers help with the language early.
+   - Intermediate: today's behaviour.
+   - Advanced: short replies, no language help unless asked, can state the brute force in one line and move straight to its cost.
+3. **Sites.** Dojo (existing), LeetCode (`leetcode.com/problems/*`) and HackerRank (`hackerrank.com/challenges/*/problem`). Each site is an adapter that fills the same snapshot, so the panel, memory, coaching and backend don't care which site it is. LeetCode and HackerRank both use Monaco, so `main-world.ts` reads their code the same way (verify on the live sites first). GfG, Codeforces and CodeChef are out for now.
+4. **Skins.** One theme per site, picked automatically from the page: palette, icon accent, scan colours, name ("Dojo Coach", "LeetCode Coach", "HackerRank Coach"). Use each site's colours, never its logos or wordmarks. In demo mode (`VITE_DEMO_MODE=true`) a small switcher in the panel cycles the skins live on any page, for the pitch.
+5. **Sign in, sign out and profile.** A profile screen with display name, skill level, sign in / sign out and problems solved per platform (from the local solved records, tagged by site). All auth goes through one `auth` module with a local stub tonight; Rahul swaps in Supabase on 4 Dec without touching the UI.
+6. **Everything already built keeps working** on all three sites where the site allows it: failure diagnosis, attempt memory, overlay, scan, pill, win screen, copy-prompt. Cold re-solve and Dojo's required-checks reading stay Dojo-only. Storage keys get a site prefix (`<site>:<hash>`) so problems on different sites never collide.
+
+## Already built (v1–v2, keep working)
 1. **Challenge reading:** title, statement, I/O format, constraints (including banned operations), examples, language, current code from Monaco, latest test result (passed/total, visible input/expected/actual, error text). Detect challenge changes even when the URL doesn't change.
-2. **3-level coaching:** 1 nudge, 2 approach, 3 reasoning breakdown. The student can reply, and the next hint adapts to the reply.
+2. **3-level coaching:** 1 nudge, 2 approach, 3 reasoning breakdown. The student can reply, and the next hint adapts to the reply. (v3: in start mode the levels now work inside each thinking-ladder phase; debug mode keeps them as they are.)
 3. **Failure diagnosis:** categories `syntax`, `runtime`, `logic`, `edge_case`, `efficiency`, `constraint_violation`, `unknown`. Unknown asks for more evidence instead of guessing.
 4. **Attempt memory:** per challenge, store code snapshot, test run, diagnosis, hints shown and student replies. Send a short summary (not full history) to the backend so hints don't repeat.
 5. **Cold re-solve:** a challenge that needed level 2 or 3 help comes back after 48 hours, with coaching locked until the student attempts it alone. Compare with the first time. A demo mode uses 2 minutes instead of 48 hours.
 6. **SolveX deliverables:** backend with `/health`, latency and error logging (a local backend is fine: the organisers accepted a local demo, no deployment needed), pytest tests (guard and response format), README, backup demo video.
 
 ## Out of scope (do not build)
-Dashboards, mentor views, accounts, a cloud database, leaderboards, points, streaks, BYOK, coding sites other than Dojo, RAG or vector DBs, fine-tuning, a Web Store release. If one of these seems needed, ask first.
+Dashboards, mentor views, leaderboards, points, streaks, BYOK, sites other than Dojo, LeetCode and HackerRank, storing code or conversations in the cloud, RAG or vector DBs, fine-tuning, a Web Store release. If one of these seems needed, ask first.
 
 ## API contract (extension ↔ backend)
 Request:
@@ -38,14 +51,19 @@ Request:
   "history_summary": "",
   "mode": "start | debug",
   "level": 1,
-  "student_reply": ""
+  "student_reply": "",
+  "site": "dojo | leetcode | hackerrank",
+  "phase": "understand | brute_force | optimise | plan | build",
+  "skill_level": "beginner | intermediate | advanced"
 }
 ```
 Response:
 ```json
-{"category": "", "evidence": "observed | likely", "message": "", "question": "", "level": 1, "stage": "understand | match | plan | implement | review | evaluate"}
+{"category": "", "evidence": "observed | likely", "message": "", "question": "", "level": 1, "stage": "understand | match | plan | implement | review | evaluate", "phase": "understand", "phase_done": false}
 ```
 `challenge.language` is one of `python`, `cpp`, `java`, `javascript` (the backend also accepts aliases like `C++` or `nodejs` and normalises them; anything else is a 422). Response `category` can also be `approach` in start mode. `stage` is the UMPIRE step the hint teaches (Understand, Match a known pattern, Plan, Implement, Review, Evaluate); the backend rejects and retries a reply without a valid `stage`, and the fallback reply uses `understand`.
+
+v3 fields: `site`, `phase` and `skill_level` are optional and default to `dojo`, `understand` and `intermediate`, so an older extension build still works. `phase` only matters in start mode; in debug mode the backend echoes it back unchanged and `phase_done` is `false`. `level` is the depth inside the phase (1–3). The response's `phase` is the phase the hint is about (always the requested one; the extension, not the model, moves the student forward). `phase_done` is `true` only when the student's reply shows they have the requested phase in their own words; then the extension opens the next phase at level 1.
 
 Change this contract only when both teammates agree, and update this file in the same commit.
 
@@ -53,8 +71,10 @@ Change this contract only when both teammates agree, and update this file in the
 - **Browser:** Chrome, Manifest V3, installed with "Load unpacked". Firefox is not a target for the MVP.
 - **Extension:** React + TypeScript + Vite.
   - The UI is an **in-page overlay** on Dojo workouts (v2, `docs/REDESIGN.md`): an auto icon, a scan animation and a frosted panel that embeds the app page in an iframe inside a shadow root. The Chrome **side panel** (`chrome.sidePanel`) renders the same app as a fallback.
-  - Two content scripts on `kalvium.community/dojo/*`: one in the `MAIN` world reads Monaco (`window.monaco`) and posts the code with `window.postMessage`; one in the isolated world reads the DOM, listens for those messages, watches changes with a MutationObserver, and forwards everything to the side panel.
-  - Storage: `chrome.storage.local`.
+  - Two content scripts per supported site (`kalvium.community/*`, `leetcode.com/*`, `www.hackerrank.com/*`): one in the `MAIN` world reads Monaco (`window.monaco`) and posts the code with `window.postMessage`; one in the isolated world reads the DOM through the site's adapter, listens for those messages, watches changes with a MutationObserver, and forwards everything to the panel. Both act only on practice pages (hard rule 7).
+  - Site adapters (v3): one file per site under `extension/src/content/sites/` implementing one shared interface (is this a practice page, read the challenge, read the test result, language, scan regions). Everything Dojo-specific in `isolated.ts` moves into the Dojo adapter.
+  - Skins (v3): CSS variables switched by `html[data-site]`, in the panel and in the overlay's shadow root.
+  - Storage: `chrome.storage.local`. Profile and auth (v3): one `auth` module; local stub first, then Supabase (`@supabase/supabase-js`, anon key, row-level security) for the profile and solved counts only.
 - **Backend:** Python 3.11+, FastAPI, Pydantic, `openai` SDK, pytest. The OpenAI key lives only in the backend `.env` (never committed). Model name comes from an env variable.
 - **Hosting:** not needed for SolveX (local demo). Still keep the backend deployable anywhere (a `requirements.txt`, port from `$PORT`, CORS open to the extension).
 
@@ -62,6 +82,7 @@ Change this contract only when both teammates agree, and update this file in the
 - **Vishal (`vishalm342`):** `extension/`: content scripts, side panel, local storage, cold re-solve.
 - **Rahul (`rahulrr-coder`):** `backend/`: FastAPI, prompts, no-code guard, diagnosis, tests, deployment.
 - Work on feature branches (`feat/extension-...`, `feat/backend-...`) and merge to `main` with a pull request. Stay inside your own folder; the API contract is the only shared piece.
+- v3: a coding agent builds the tasks in `docs/PLAN-v3.md` on feature branches (`feat/v3-<task>`), one pull request per task. Rahul and Vishal review and merge. Rahul connects Supabase on 4 Dec.
 
 ## Architecture
 - `extension/`: content script (reads the Dojo DOM and Monaco), sidebar UI, local storage, cold re-solve scheduler
@@ -74,8 +95,14 @@ Change this contract only when both teammates agree, and update this file in the
 - The Hints panel has Hint 1–3, unlocked in order, each behind a "View Hint" button.
 - Known Dojo issue: the empty-input test can crash inside Dojo's own starter code (`input()` on a missing line). Use it as a demo example and treat such errors as possibly not the student's fault.
 
+## LeetCode and HackerRank page notes (NOT verified yet)
+- Both are believed to use Monaco (HackerRank announced its move to Monaco in 2019). Check `window.monaco.editor.getModels()` on a live problem page before building on it; if a site has more than one model, pick the one inside the visible editor.
+- Selectors for the problem text, the test-result area and the language picker are unknown. Find them on the live page, prefer stable attributes (`data-*`, ARIA roles, visible text) over generated class names, and write what you found here.
+- LeetCode practice pages: `leetcode.com/problems/<slug>/` (description, editorial and submissions tabs). Leave `/contest/*` alone.
+- HackerRank practice pages: `www.hackerrank.com/challenges/<slug>/problem`. Leave `/contests/*`, `/test/*` and anything that looks like an assessment alone.
+
 ## Task list
-Active: the v2 redesign tasks V1–V9 in `docs/REDESIGN.md`; test with `docs/TESTING.md`. Earlier tasks (U1, M1, R1, H1, D1, T1, all done) are in `docs/PLAN.md`, with files, steps and done-criteria for each. An agent given a task ID should read that section and follow "How an agent should work on a task".
+Active: v3 tasks in `docs/PLAN-v3.md` (being written): contract and backend (phases, skill level), thinking-ladder UI, skill-level menu, profile and auth stub, site-adapter layer, LeetCode adapter, HackerRank adapter, skins and demo switcher, then Supabase and the end-to-end test on 4 Dec. Done: the v2 redesign V1–V9 (`docs/REDESIGN.md`, tested with `docs/TESTING.md`) and the earlier tasks in `docs/PLAN.md`. An agent given a task ID should read that section and follow "How an agent should work on a task".
 
 ## Working agreements
 - Keep the code simple. Choose the plainest approach that works by the deadline.
@@ -126,3 +153,4 @@ Add one dated line per session for decisions or changes in direction (newest las
 - 2026-12-03: Prompt (Rahul's folder): the guiding question goes only in `question`, never in `message` (the panel showed it twice); "knows the logic, not the language" level 2 explains the one construct asked about, not the student's whole function. Re-tested on 12 cases (greedy, linked list, DP, sliding window, graph; all 4 languages): no code, 0 questions inside messages.
 - 2026-12-03: `feat/start-over`: "Start this problem over" link at the bottom of the panel (inline confirm, no browser dialog) removes that problem's saved data (`dc:challenge`, `dc:thread`, `dc:solved`, `dc:resolve`, `dc:try2` for all 4 languages; `shared/startOver.ts`). The content script drops its in-memory try-first state too, so the problem is locked again until the student edits and runs. Dojo's editor code is untouched.
 - 2026-12-03: `fix/overlay-clipboard`: "Copy prompt for another AI" in the overlay hit Chrome's "Clipboard API has been blocked because of a permissions policy" (the panel is an iframe on Dojo's page). The iframe now has `allow="clipboard-write"`, the panel checks the policy before using the API, and falls back to the copy command, then to the select-and-copy box.
+- 2026-12-03 (night): Submission moved to 4 Dec 1 PM IST (feature freeze 11 AM). v3 scope decided by Rahul: thinking ladder in start mode (understand → brute force → optimise → plan → build, phase opens only when the student shows the previous one), Beginner/Intermediate/Advanced skill level, LeetCode and HackerRank adapters with per-site skins plus a demo-mode skin switcher, sign in/out and a profile with solved counts per platform (local stub now, Supabase on 4 Dec). Contract gains optional `site`, `phase`, `skill_level` and response `phase`, `phase_done`. Accounts and a cloud database are now in scope for the profile and solved counts only; code and conversations stay local. New hard rule 7: never act on tests, contests or assessments.

@@ -16,7 +16,7 @@ const CSS = `
 .frame {
   position: fixed; z-index: 2147483000; display: none; overflow: hidden;
   border-radius: 22px; border: 1px solid rgba(255,255,255,.08);
-  box-shadow: 0 24px 80px rgba(0,0,0,.45);
+  box-shadow: 0 2px 0 rgba(255,255,255,.04) inset, 0 28px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(240,184,71,.14), 0 0 48px rgba(239,56,55,.10);
   transform-origin: top right;
   transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease, border-radius .25s ease;
 }
@@ -24,10 +24,20 @@ const CSS = `
 .frame.pill { border-radius: 18px; }
 .backing { position: absolute; inset: 0; background: rgba(14,13,19,.94); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
 iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; }
-.grow { animation: grow 550ms cubic-bezier(.2,.8,.2,1) both; }
+.grow { animation: grow 520ms cubic-bezier(.2,1.25,.35,1) both; }
+/* Gold corner marks: snap in when the panel opens, then settle to a faint glow. */
+.corner { position: absolute; z-index: 2; width: 26px; height: 26px; pointer-events: none; border: 0 solid #F0B847; opacity: .35;
+  filter: drop-shadow(0 0 6px rgba(240,184,71,.6)); }
+.corner.tl { top: 7px; left: 7px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 16px; --x: -10px; --y: -10px; }
+.corner.tr { top: 7px; right: 7px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 16px; --x: 10px; --y: -10px; }
+.corner.bl { bottom: 7px; left: 7px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 16px; --x: -10px; --y: 10px; }
+.corner.br { bottom: 7px; right: 7px; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 16px; --x: 10px; --y: 10px; }
+.frame.pill .corner { display: none; }
+.grow .corner { animation: corner-pop 900ms cubic-bezier(.2,1.4,.4,1) 120ms both; }
+@keyframes corner-pop { 0% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.6); } 45% { opacity: 1; transform: none; } 100% { opacity: .35; transform: none; } }
 .shrink { animation: shrink 350ms cubic-bezier(.4,0,1,1) both; }
 .pill-in { animation: pill-in 450ms cubic-bezier(.2,.8,.2,1) both; }
-@keyframes grow { from { opacity: 0; transform: translate(30px,-30px) scale(.55); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes grow { from { opacity: 0; transform: translate(24px,-16px) scale(.82); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes shrink { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: translate(30px,-30px) scale(.55); filter: blur(10px); } }
 @keyframes pill-in { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
@@ -73,6 +83,7 @@ iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; bac
   .frame { transition: none; }
   .grow, .pill-in { animation: fade 150ms linear both; }
   .shrink { animation: none; }
+  .grow .corner { animation: none; }
 }
 `;
 
@@ -128,6 +139,7 @@ function editorBox(): Box | null {
 
 // Height the app reported for its content (full view). 0 = unknown: use the full height.
 let contentHeight = 0;
+let wide = false; // the student expanded the panel
 const MIN_PANEL_HEIGHT = 160;
 
 function applyBox(box: Box): void {
@@ -147,8 +159,8 @@ function reposition(): void {
   positionIcon(editor);
   if (!frame || view === 'closed') return;
   if (view === 'pill') return applyBox(pillBox(editor, vp));
-  const box = fullBox(editor, vp);
-  if (contentHeight > 0) box.height = Math.min(box.height, Math.max(MIN_PANEL_HEIGHT, contentHeight));
+  const box = fullBox(editor, vp, wide);
+  if (contentHeight > 0 && !wide) box.height = Math.min(box.height, Math.max(MIN_PANEL_HEIGHT, contentHeight));
   applyBox(box);
 }
 
@@ -223,7 +235,12 @@ function ensureFrame(): void {
   iframe = document.createElement('iframe');
   iframe.title = 'Dojo Coach';
   iframe.src = chrome.runtime.getURL('sidepanel.html?mode=overlay');
-  frame.append(backing, iframe);
+  const corners = ['tl', 'tr', 'bl', 'br'].map((c) => {
+    const el = document.createElement('i');
+    el.className = `corner ${c}`;
+    return el;
+  });
+  frame.append(backing, iframe, ...corners);
   shadow.append(frame);
 }
 
@@ -292,6 +309,7 @@ function onMessage(event: MessageEvent): void {
   const msg = parseLayoutMessage(event, extensionOrigin(), iframe?.contentWindow);
   if (!msg) return;
   if (msg.height !== undefined) contentHeight = msg.height;
+  if (msg.wide !== undefined) wide = msg.wide;
   setView(msg.view);
   scheduleReposition();
 }

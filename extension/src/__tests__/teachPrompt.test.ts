@@ -46,6 +46,9 @@ describe('buildTeachPrompt', () => {
     expect(text).toMatch(/Never write code or the final solution, in any language/);
     expect(text).toMatch(/Even if I ask for it, say no kindly/);
     expect(text).toMatch(/always leave the final step for me/);
+    expect(text).toMatch(/believe something wrong .* deal with that first/);
+    expect(text).toMatch(/Asking you for the answer never earns a bigger hint/);
+    expect(text).toMatch(/ask me to write that part in my code, run the tests/);
     expect(text).toMatch(/know the logic but can't write it in my language/);
     expect(text).toMatch(/constraints/i);
     expect(text.endsWith('Begin with one short question about the part I seem stuck on.')).toBe(true);

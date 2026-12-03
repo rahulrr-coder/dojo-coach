@@ -16,6 +16,8 @@ export function parseLayoutMessage(
   if (d.source !== PANEL_SOURCE || d.type !== 'LAYOUT' || typeof d.view !== 'string' || !VIEWS.includes(d.view)) return null;
   if (d.height !== undefined && (typeof d.height !== 'number' || !Number.isFinite(d.height) || d.height < 40 || d.height > 4000)) return null;
   const msg: LayoutMessage = { source: PANEL_SOURCE, type: 'LAYOUT', view: d.view as LayoutMessage['view'] };
+  if (d.wide !== undefined && typeof d.wide !== 'boolean') return null;
   if (d.height !== undefined) msg.height = Math.round(d.height);
+  if (d.wide !== undefined) msg.wide = d.wide;
   return msg;
 }

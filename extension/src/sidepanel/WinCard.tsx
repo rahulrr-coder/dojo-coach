@@ -1,8 +1,32 @@
+import { useEffect, useState } from 'react';
 import type { ChallengeMemory } from '../shared/memory';
 import type { TestResult } from '../shared/messages';
 import { skillFor } from '../shared/skill';
+import { formatDuration } from '../shared/solved';
+import { prefersReducedMotion } from './useTypewriter';
 
-// "You fixed it yourself." Real numbers only. `resolveNote` is set only when a cold re-solve will come back.
+const BURST = 18; // sparks in the burst behind the score
+const COUNT_MS = 700;
+
+// Counts 0 → target once, so the score lands with a beat. Instant under reduced motion.
+function useCountUp(target: number): number {
+  const [n, setN] = useState(prefersReducedMotion() ? target : 0);
+  useEffect(() => {
+    if (prefersReducedMotion()) return setN(target);
+    const start = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / COUNT_MS);
+      setN(Math.round(target * (1 - (1 - p) ** 3)));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return n;
+}
+
+// "You solved it." Real numbers only. `resolveNote` is set only when a cold re-solve will come back.
 export function WinCard({
   result,
   memory,
@@ -13,27 +37,34 @@ export function WinCard({
   resolveNote: string;
 }) {
   const hints = memory.hints.length;
+  const score = useCountUp(result.passed);
+  const took = memory.solvedAt ? formatDuration(memory.solvedAt - memory.firstSeen) : '';
   return (
     <div className="win" role="status">
-      <div className="win-sparks" aria-hidden="true">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <span key={i} className="spark" style={{ ['--i' as string]: i }} />
+      <div className="win-burst" aria-hidden="true">
+        {Array.from({ length: BURST }, (_, i) => (
+          <span key={i} className="burst" style={{ ['--a' as string]: `${(360 / BURST) * i}deg`, ['--i' as string]: i }} />
         ))}
       </div>
+      <p className="win-badge">{hints === 0 ? 'SOLVED ON YOUR OWN' : 'SOLVED'}</p>
       <p className="win-score">
-        {result.passed}/{result.total}
+        {score}/{result.total}
       </p>
-      <p className="win-title">{hints === 0 ? 'Solved without a single hint.' : 'You fixed it yourself.'}</p>
+      <p className="win-title">
+        {hints === 0 ? 'No hints. All you.' : `${hints} ${hints === 1 ? 'hint' : 'hints'}, and you wrote every line.`}
+      </p>
       <div className="win-stats">
-        <div className="win-stat" style={{ ['--d' as string]: '0ms' }}>
-          <b>{hints}</b>
-          <span>{hints === 1 ? 'hint used' : 'hints used'}</span>
-        </div>
-        <div className="win-stat" style={{ ['--d' as string]: '300ms' }}>
+        <div className="win-stat" style={{ ['--d' as string]: '500ms' }}>
           <b>{memory.attempts.length}</b>
           <span>{memory.attempts.length === 1 ? 'run' : 'runs'}</span>
         </div>
-        <div className="win-stat" style={{ ['--d' as string]: '600ms' }}>
+        {took && (
+          <div className="win-stat" style={{ ['--d' as string]: '650ms' }}>
+            <b>{took}</b>
+            <span>to solve</span>
+          </div>
+        )}
+        <div className="win-stat" style={{ ['--d' as string]: '800ms' }}>
           <b>0 lines</b>
           <span>code from coach</span>
         </div>
@@ -41,6 +72,7 @@ export function WinCard({
       <p className="win-skill-label">YOU GOT BETTER AT</p>
       <p className="win-skill">{skillFor(memory)}</p>
       {resolveNote && <p className="win-note">{resolveNote}</p>}
+      <p className="win-saved">Saved on this computer only.</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // The sweep: a faint gold grid, a red→gold band, corner brackets that lock onto the problem,
 // the editor and the test result, and a small terminal box listing what was read.
-// Drawn inside the overlay's shadow root. Total 2.3 s. See docs/REDESIGN.md V7.
+// Drawn inside the overlay's shadow root. Total 1.7 s. See docs/REDESIGN.md V7.
 
 export interface ScanRegions {
   problem: Element | null;
@@ -14,13 +14,13 @@ export interface ScanInfo {
   facts: string[]; // real values from the current snapshot, ending with "✓ ready"
 }
 
-export const SCAN_MS = 2300;
+export const SCAN_MS = 1700;
 
 const CSS = `
 .scan { position: fixed; inset: 0; z-index: 2147482999; pointer-events: none; overflow: hidden;
-  background: rgba(14,13,19,.48); animation: dim 2.3s ease both; }
+  background: rgba(14,13,19,.48); animation: dim 1.7s ease both; }
 .grid {
-  position: absolute; inset: 0; opacity: 0; animation: grid 2.3s ease both;
+  position: absolute; inset: 0; opacity: 0; animation: grid 1.7s ease both;
   background-image: linear-gradient(rgba(240,184,71,.26) 1px, transparent 1px), linear-gradient(90deg, rgba(240,184,71,.26) 1px, transparent 1px);
   background-size: 32px 32px;
 }
@@ -28,7 +28,7 @@ const CSS = `
   position: absolute; top: 0; bottom: 0; left: 0; width: 420px;
   background: linear-gradient(90deg, rgba(239,56,55,0), rgba(239,56,55,.30) 55%, rgba(240,184,71,.65) 96%, #FFD77A);
   box-shadow: 14px 0 60px 8px rgba(240,184,71,.65);
-  animation: sweep 1.6s cubic-bezier(.45,0,.2,1) both;
+  animation: sweep 1.15s cubic-bezier(.45,0,.2,1) both;
 }
 .box { position: absolute; opacity: 0; border-radius: 10px; animation: box 1ms linear both; animation-delay: var(--d);
   background: rgba(240,184,71,.07); outline: 1px solid rgba(240,184,71,.45); }
@@ -52,7 +52,7 @@ const CSS = `
   animation: rise 240ms ease-out both;
 }
 .log .head { color: #F0B847; font-weight: 700; }
-.log div { opacity: 0; animation: rise 180ms ease-out both; animation-delay: calc(250ms + var(--i) * 260ms); }
+.log div { opacity: 0; animation: rise 180ms ease-out both; animation-delay: calc(180ms + var(--i) * 190ms); }
 .log .ok { color: #3DD68C; font-weight: 700; }
 @keyframes dim { 0% { opacity: 0; } 10%, 88% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes grid { 0% { opacity: 0; } 20% { opacity: 1; } 85% { opacity: .6; } 100% { opacity: 0; } }
@@ -70,7 +70,7 @@ const LABELS: Array<[keyof ScanRegions, string]> = [
 
 export const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-// Draws the sweep and resolves when it is done (2.3 s). Skipped under reduced motion.
+// Draws the sweep and resolves when it is done (1.7 s). Skipped under reduced motion.
 export function runScan(root: ShadowRoot, info: ScanInfo): Promise<void> {
   if (reducedMotion()) return Promise.resolve();
   const layer = document.createElement('div');
@@ -92,7 +92,7 @@ export function runScan(root: ShadowRoot, info: ScanInfo): Promise<void> {
     if (r.width < 40 || r.height < 24) continue;
     const box = document.createElement('div');
     box.className = 'box';
-    box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--d:${300 + n * 300}ms`;
+    box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--d:${220 + n * 220}ms`;
     if (key === 'tests') box.classList.add('alert');
     const tag = document.createElement('b');
     tag.textContent = label;

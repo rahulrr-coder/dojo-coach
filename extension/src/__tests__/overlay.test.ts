@@ -7,18 +7,24 @@ const inside = (b: { left: number; top: number; width: number; height: number })
   b.left >= 0 && b.top >= 0 && b.left + b.width <= vp.width && b.top + b.height <= vp.height;
 
 describe('overlay geometry (1280×720)', () => {
-  it('full view sits top-right, 400 wide, 24 px from the edge', () => {
+  it('full view floats top-right, 400 wide, 32 px from the edge, 12 px below the editor top', () => {
     const b = fullBox({ left: 500, top: 100, width: 700, height: 500 }, vp);
     expect(b.width).toBe(400);
-    expect(b.left).toBe(1280 - 24 - 400);
-    expect(b.top).toBe(100);
-    expect(b.height).toBe(720 - 100 - 24);
+    expect(b.left).toBe(1280 - 32 - 400);
+    expect(b.top).toBe(112);
+    expect(b.height).toBe(720 - 112 - 32);
     expect(inside(b)).toBe(true);
   });
   it('full view never starts above 72 px and is capped at 780 tall', () => {
     expect(fullBox({ left: 0, top: 10, width: 1, height: 1 }, vp).top).toBe(72);
     const tall = fullBox(null, { width: 1920, height: 1600 });
     expect(tall.height).toBe(780);
+  });
+  it('expanded view is 720 wide and uses the window height', () => {
+    const b = fullBox({ left: 500, top: 100, width: 700, height: 500 }, vp, true);
+    expect(b).toEqual({ left: 1280 - 32 - 720, top: 72, width: 720, height: 720 - 72 - 32 });
+    expect(fullBox(null, { width: 1920, height: 1600 }, true).height).toBe(1600 - 72 - 32);
+    expect(inside(fullBox(null, { width: 600, height: 500 }, true))).toBe(true);
   });
   it('full view stays inside a very small viewport', () => {
     const b = fullBox({ left: 0, top: 500, width: 100, height: 100 }, vp);

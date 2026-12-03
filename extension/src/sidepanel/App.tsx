@@ -14,6 +14,7 @@ import { LANGUAGE_LABELS } from '../shared/language';
 import { isOverlay, sendLayout } from '../shared/layout';
 import { HOST_SOURCE, type HostViewMessage, type WhoAmIMessage } from '../shared/messages';
 import { TeachFooter } from './TeachFooter';
+import { saveSolved } from '../shared/solved';
 import './styles.css';
 
 type Status = 'loading' | 'ready' | 'not-connected';
@@ -27,6 +28,7 @@ export function App() {
   const [busy, setBusy] = useState(false); // a coach request is in flight
   const [overlayClosed, setOverlayClosed] = useState(false); // overlay hidden: don't prefetch
   const [view, setViewState] = useState<'full' | 'pill'>('full');
+  const [wide, setWide] = useState(false); // overlay: the student expanded the panel
   const sig = snapshot ? failureSignature(snapshot) : '';
   const pillSig = useRef('');
   const mainRef = useRef<HTMLElement | null>(null);
@@ -71,13 +73,19 @@ export function App() {
     const el = mainRef.current;
     if (!el) return;
     const report = () => {
-      if (!closedRef.current) sendLayout('full', Math.ceil(el.getBoundingClientRect().height));
+      if (!closedRef.current) sendLayout('full', Math.ceil(el.getBoundingClientRect().height), wide);
     };
     const ro = new ResizeObserver(report);
     ro.observe(el);
     report();
     return () => ro.disconnect();
-  }, [view, status, overlayClosed]);
+  }, [view, status, overlayClosed, wide]);
+
+  // Keep a local record of the solve (dc:solved:<id>), written once per problem.
+  useEffect(() => {
+    if (memory?.solvedAt) void saveSolved(memory);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memory?.id, memory?.solvedAt]);
 
   // While the student fixes their code, a new test run brings the panel back by itself.
   useEffect(() => {
@@ -172,6 +180,8 @@ export function App() {
       <div className={busy ? 'hairline busy' : 'hairline'} aria-hidden="true" />
       <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null}
         onMinimise={() => setView('pill')}
+        wide={wide}
+        onToggleWide={() => setWide((w) => !w)}
         onClose={close}
       />
       {status === 'loading' && <p className="muted">Connecting to the Dojo tab…</p>}
@@ -214,11 +224,15 @@ function Header({
   memory,
   onMinimise,
   onClose,
+  wide,
+  onToggleWide,
 }: {
   snapshot: DojoSnapshot | null;
   memory: ChallengeMemory | null;
   onMinimise: () => void;
   onClose: () => void;
+  wide: boolean;
+  onToggleWide: () => void;
 }) {
   const challenge = snapshot?.challenge ?? null;
   // title is "Challenge #N: <first sentence>"; the label is shown separately.
@@ -234,10 +248,22 @@ function Header({
           {snapshot && <TestChip snapshot={snapshot} />}
           {isOverlay() && (
             <>
-              <button type="button" className="win-btn" aria-label="Minimise" onClick={onMinimise}>
+              <button
+                type="button"
+                className="win-btn"
+                aria-label={wide ? 'Make smaller' : 'Expand'}
+                title={wide ? 'Make smaller' : 'Expand'}
+                aria-pressed={wide}
+                onClick={onToggleWide}
+              >
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  {wide ? <path d="M6.5 2.5v4h-4M9.5 13.5v-4h4M6.5 6.5 2 2M9.5 9.5 14 14" /> : <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9" />}
+                </svg>
+              </button>
+              <button type="button" className="win-btn" aria-label="Minimise" title="Minimise" onClick={onMinimise}>
                 –
               </button>
-              <button type="button" className="win-btn" aria-label="Close" onClick={onClose}>
+              <button type="button" className="win-btn" aria-label="Close" title="Close" onClick={onClose}>
                 ×
               </button>
             </>

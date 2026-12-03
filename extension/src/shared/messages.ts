@@ -68,7 +68,7 @@ export type PanelMessage =
 export const PANEL_SOURCE = 'dojo-coach-panel';
 export type LayoutView = 'full' | 'pill' | 'closed';
 // `height`: the app's content height in px (full view only), so the frame can hug its content.
-export type LayoutMessage = { source: typeof PANEL_SOURCE; type: 'LAYOUT'; view: LayoutView; height?: number };
+export type LayoutMessage = { source: typeof PANEL_SOURCE; type: 'LAYOUT'; view: LayoutView; height?: number; wide?: boolean };
 
 // Page -> panel: the toolbar icon was clicked.
 export type PageToolbarMessage = { type: 'TOGGLE_OVERLAY' };

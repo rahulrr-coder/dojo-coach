@@ -25,6 +25,7 @@ export function App() {
   const memory = useChallengeMemory(status === 'ready' ? snapshot : null);
   const resolve = useResolve(status === 'ready' ? snapshot : null, memory);
   const [busy, setBusy] = useState(false); // a coach request is in flight
+  const [overlayClosed, setOverlayClosed] = useState(false); // overlay hidden: don't prefetch
   const [view, setViewState] = useState<'full' | 'pill'>('full');
   const sig = snapshot ? failureSignature(snapshot) : '';
   const pillSig = useRef('');
@@ -36,6 +37,7 @@ export function App() {
   };
   const close = () => {
     setViewState('full');
+    setOverlayClosed(true);
     sendLayout('closed');
   };
 
@@ -46,6 +48,7 @@ export function App() {
       const d = e.data as Partial<HostViewMessage> | null;
       if (e.source !== window.parent || d?.source !== HOST_SOURCE || d.type !== 'VIEW') return;
       setViewState('full'); // opened or closed from outside: always start from the full view
+      setOverlayClosed(d.view === 'closed');
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setView('pill');
@@ -175,6 +178,7 @@ export function App() {
           memory={memory}
           locked={resolve.locked}
           onBusy={setBusy}
+          prefetchOk={!overlayClosed}
           onYourTurn={() => setView('pill')}
         />
       )}

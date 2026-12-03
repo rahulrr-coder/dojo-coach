@@ -10,6 +10,7 @@ import {
   type CoachResponse,
   type Mode,
 } from './api';
+import { prefetch, prefetchKey, takePrefetched } from '../shared/prefetch';
 import { thinkingSteps } from '../shared/thinking';
 import { ThinkingLog } from './ThinkingLog';
 import { useTypewriter } from './useTypewriter';
@@ -17,6 +18,8 @@ import { introCopy } from '../shared/introCopy';
 import { TeachFooter } from './TeachFooter';
 import { loadThread, saveThread, toSaved, type Entry, type Thread } from '../shared/thread';
 import { buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
+
+const MIN_CACHED_THINK_MS = 600; // a cached answer still shows a short thinking log
 
 const CATEGORY_LABELS: Record<Category, string> = {
   approach: 'Hint',
@@ -35,12 +38,14 @@ export function Coach({
   locked = false,
   onBusy,
   onYourTurn,
+  prefetchOk = true,
 }: {
   snapshot: DojoSnapshot;
   memory: ChallengeMemory | null;
   locked?: boolean;
   onBusy?: (busy: boolean) => void;
   onYourTurn?: () => void;
+  prefetchOk?: boolean; // false while the overlay is closed: no background requests then
 }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -111,10 +116,13 @@ export function Coach({
       // Uses the latest snapshot, so the coach sees the current code and test result.
       // The summary covers earlier hints and replies, so this hint builds on them.
       const summary = buildHistorySummary(memory);
-      const res = await callCoach(
-        next.endpoint,
-        buildRequest(snapshot, next.mode, next.level, studentReply, summary),
-      );
+      // V8: a level-1 diagnosis for this failure may already be on its way or done.
+      const cached =
+        !studentReply && next.mode === 'debug' && next.level === 1 ? takePrefetched(prefetchKey(challengeId, failure)) : undefined;
+      const live = () => callCoach(next.endpoint, buildRequest(snapshot, next.mode, next.level, studentReply, summary));
+      const res = cached
+        ? await Promise.all([cached.catch(live), new Promise((r) => window.setTimeout(r, MIN_CACHED_THINK_MS))]).then(([r]) => r)
+        : await live();
       const ref = refOf(snapshot);
       if (ref) {
         void recordHint(ref, {
@@ -181,6 +189,16 @@ export function Coach({
       : null;
 
   const intro = introCopy(snapshot, freshFailure);
+  // V8: when a fresh failing run lands, fetch the level-1 diagnosis quietly (once per failure),
+  // never while a cold re-solve locks the coach or while the overlay is closed.
+  useEffect(() => {
+    if (!freshFailure || locked || !prefetchOk || !hasChallenge || inDebug || !challengeId) return;
+    prefetch(prefetchKey(challengeId, failure), () =>
+      callCoach('/diagnose', buildRequest(snapshot, 'debug', 1, '', buildHistorySummary(memory))),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challengeId, failure, freshFailure, locked, prefetchOk, hasChallenge, inDebug]);
+
   // Keys are absolute entry indexes, so a card keeps its typewriter state while the list grows.
   const rows: ReactNode[] = recent.map((entry, i) => {
     const key = `e${cut + i}`;

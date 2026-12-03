@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { failureSignature, isStale, nextFor } from '../shared/nextStep';
 import type { DojoSnapshot } from '../shared/messages';
 import {
@@ -143,68 +143,107 @@ export function Coach({
   const result = snapshot.testResult;
   const failing = !!result && result.passed < result.total;
   const stale = failing && isStale(runCode.current.code, snapshot.code);
-  const atMaxLevel = !!thread && thread.level >= MAX_LEVEL;
-  const nextHint = nextFor(thread, 'start');
-  const nextDebug = nextFor(thread, 'debug', failure);
+  const freshFailure = failing && !stale;
+
+  // Which conversation is live right now. A new test result starts a new debug thread.
+  const inDebug = thread?.mode === 'debug' && thread.failure === failure;
+  const inStart = thread?.mode === 'start';
+  const live = !stale && (inDebug || inStart);
+
+  // One main action at a time: explain a fresh failure, otherwise offer a hint.
+  const primary: Thread | null = locked || !hasChallenge || (stale && entries.length > 0)
+    ? null
+    : freshFailure && !inDebug
+      ? nextFor(thread, 'debug', failure)
+      : !inStart && !(freshFailure && inDebug)
+        ? nextFor(thread, 'start')
+        : null;
+  const secondary: Thread | null =
+    primary?.mode === 'debug' && !inStart && !locked ? nextFor(thread, 'start') : null;
+  // "Bigger hint" goes one level deeper in the live conversation.
+  const deeper: Thread | null = live && thread ? nextFor(thread, thread.mode, failure) : null;
+
+  // Show only the latest exchange; everything before folds behind one toggle.
   const lastCoach = entries.reduce((last, e, i) => (e.kind === 'coach' ? i : last), -1);
+  const cut = lastCoach > 0 && entries[lastCoach - 1]?.kind === 'student' ? lastCoach - 1 : Math.max(lastCoach, 0);
+  const earlier = entries.slice(0, cut);
+  const recent = entries.slice(cut);
+
+  const shownCase = result?.selectedCase && !result.selectedCase.hidden ? result.selectedCase : null;
+  const failingCase =
+    freshFailure && shownCase && (shownCase.compilerMessage || shownCase.output.trim() !== shownCase.expectedOutput.trim())
+      ? shownCase
+      : null;
 
   return (
     <section className="coach">
-      <div className="actions">
-        <button
-          type="button"
-          className={failing ? '' : 'primary'}
-          disabled={loading || locked || !hasChallenge || !nextHint}
-          title={nextHint ? undefined : "You've had every hint for this one"}
-          onClick={() => nextHint && start(nextHint)}
-        >
-          {thread?.mode === 'start' && nextHint ? `Next hint · ${nextHint.level}/${MAX_LEVEL}` : 'Get a hint'}
-        </button>
-        <button
-          type="button"
-          className={failing && !stale ? 'primary' : ''}
-          disabled={loading || locked || !hasChallenge || !failing || stale || !nextDebug}
-          title={
-            !result
-              ? 'Run the tests on Dojo first'
-              : !failing
-                ? 'All tests pass'
-                : stale
-                  ? 'You changed your code. Run the tests again first'
-                  : nextDebug
-                    ? undefined
-                    : "You've had every hint for this failure"
-          }
-          onClick={() => nextDebug && start(nextDebug)}
-        >
-          {thread?.mode === 'debug' && thread.failure === failure && nextDebug
-            ? `Dig deeper · ${nextDebug.level}/${MAX_LEVEL}`
-            : 'Why did it fail?'}
-        </button>
-      </div>
-
-      {stale && !locked && (
-        <p className="notice">You've edited your code since this run. Run the tests on Dojo to check it.</p>
+      {entries.length === 0 && !loading && !locked && (
+        <div className="intro">
+          <p className="intro-title">{freshFailure ? 'Tests failing? Let’s find out why.' : 'Stuck? I’ll point you to the next step.'}</p>
+          <p className="intro-sub">I guide you there. I never write the code.</p>
+        </div>
       )}
 
-      {locked && (
-        <p className="locked">Cold re-solve: try it on your own first. Run the tests when you're ready.</p>
+      {stale && !locked && <p className="notice">You changed your code. Run the tests on Dojo to see if it works.</p>}
+      {locked && <p className="locked">Cold re-solve: try it on your own first. Run the tests when you're ready.</p>}
+
+      {failingCase && <FailingCase testCase={failingCase} />}
+
+      {(primary || secondary) && (
+        <div className="actions">
+          {primary && (
+            <button type="button" className="primary" disabled={loading} onClick={() => start(primary)}>
+              {primary.mode === 'debug' ? 'Why did it fail?' : 'Get a hint'}
+            </button>
+          )}
+          {secondary && (
+            <button type="button" className="link" disabled={loading} onClick={() => start(secondary)}>
+              or get a hint on the approach
+            </button>
+          )}
+        </div>
       )}
 
-      {entries.length === 0 && !loading && !error && !locked && (
-        <p className="empty">
-          {failing ? 'Tests failing? Ask why. I point you to the next step, never the code.' : 'Stuck? Ask for a hint. I point you to the next step, never the code.'}
-        </p>
+      {earlier.length > 0 && (
+        <details className="earlier">
+          <summary>
+            {(() => {
+              const n = earlier.filter((e) => e.kind === 'coach').length;
+              return `${n} earlier ${n === 1 ? 'hint' : 'hints'}`;
+            })()}
+          </summary>
+          {earlier.map((entry, i) =>
+            entry.kind === 'coach' ? (
+              <ReplyCard key={i} reply={entry.reply} mode={entry.mode} level={entry.level} past />
+            ) : (
+              <p key={i} className="bubble">{entry.text}</p>
+            ),
+          )}
+        </details>
       )}
 
       <div className="thread">
-        {entries.map((entry, i) =>
+        {recent.map((entry, i) =>
           entry.kind === 'coach' ? (
-            <ReplyCard key={i} reply={entry.reply} mode={entry.mode} latest={i === lastCoach} />
+            <ReplyCard
+              key={i}
+              reply={entry.reply}
+              mode={entry.mode}
+              level={entry.level}
+              footer={
+                live && thread && i === recent.length - 1 && entry.mode === thread.mode ? (
+                  deeper ? (
+                    <button type="button" className="deeper" disabled={loading} onClick={() => void ask(deeper)}>
+                      Still stuck? Show a bigger hint
+                    </button>
+                  ) : (
+                    <span className="last-hint">That was the last hint. Your move.</span>
+                  )
+                ) : null
+              }
+            />
           ) : (
-            <p key={i} className="bubble">
-              {entry.text}
-            </p>
+            <p key={i} className="bubble">{entry.text}</p>
           ),
         )}
         {loading && (
@@ -216,41 +255,38 @@ export function Coach({
         <div ref={endRef} />
       </div>
 
-      {thread && entries.length > 0 && !locked && (
-        <div className="followup">
-          {atMaxLevel && <p className="try-yourself">That's all the help I'll give on this one. Your move.</p>}
-          <form
-            className="reply-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (draft.trim()) void ask(thread, draft);
+      {thread && live && entries.length > 0 && !locked && (
+        <form
+          className="reply-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (draft.trim()) void ask(thread, draft);
+          }}
+        >
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (draft.trim() && !loading) void ask(thread, draft);
+              }
             }}
-          >
-            <textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  if (draft.trim() && !loading) void ask(thread, draft);
-                }
-              }}
-              placeholder="Answer, or say what you're thinking…"
-              rows={2}
-              maxLength={2000}
-              disabled={loading}
-            />
-            <button type="submit" className="primary send" disabled={loading || !draft.trim()} aria-label="Send">
-              Send
-            </button>
-          </form>
-        </div>
+            placeholder="Reply to the coach…"
+            rows={1}
+            maxLength={2000}
+            disabled={loading}
+          />
+          <button type="submit" className="primary send" disabled={loading || !draft.trim()}>
+            Send
+          </button>
+        </form>
       )}
 
       <div className="teach">
         <button
           type="button"
-          className="ghost"
+          className="link quiet"
           disabled={locked || !hasChallenge}
           onClick={() => void copyPrompt()}
           title="Copies a tutoring prompt for ChatGPT, Gemini or any AI. It's a better way to use AI, not a lock: if you ask it for the answer, it may give in."
@@ -268,38 +304,70 @@ export function Coach({
   );
 }
 
-// The newest coach reply is the "next step"; older ones fold to one line (click to reopen).
-function ReplyCard({ reply, mode, latest }: { reply: CoachResponse; mode: Mode; latest: boolean }) {
-  const [open, setOpen] = useState(false);
-  const label = CATEGORY_LABELS[reply.category] ?? reply.category;
+// Only shown after a run that failed on a visible case, and only until the code changes.
+function FailingCase({ testCase }: { testCase: { input: string; expectedOutput: string; output: string; compilerMessage?: string } }) {
+  return (
+    <details className="failing">
+      <summary>{testCase.compilerMessage ? 'See the compiler error' : 'See the failing test'}</summary>
+      <div className="failing-body">
+        {testCase.compilerMessage ? (
+          <pre>{testCase.compilerMessage}</pre>
+        ) : (
+          <dl>
+            <dt>Input</dt>
+            <dd><pre>{testCase.input || ' '}</pre></dd>
+            <dt>Expected</dt>
+            <dd><pre>{testCase.expectedOutput || ' '}</pre></dd>
+            <dt>Your output</dt>
+            <dd><pre>{testCase.output || ' '}</pre></dd>
+          </dl>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function ReplyCard({
+  reply,
+  mode,
+  level,
+  past = false,
+  footer = null,
+}: {
+  reply: CoachResponse;
+  mode: Mode;
+  level: number;
+  past?: boolean;
+  footer?: ReactNode;
+}) {
+  const label = mode === 'debug' ? CATEGORY_LABELS[reply.category] ?? reply.category : 'Hint';
   // Hard rule 2: a diagnosis says whether it was seen or guessed. Only a guess is worth flagging.
   const guess = mode === 'debug' && reply.evidence === 'likely';
-  if (!latest && !open) {
-    return (
-      <button type="button" className="past" onClick={() => setOpen(true)} title="Show this hint again">
-        <span className="past-label">{label}</span>
-        <span className="past-text">{reply.question || reply.message}</span>
-      </button>
-    );
-  }
   return (
-    <div className={latest ? 'card' : 'card card-past'}>
-      <p className="card-label">
-        {label}
-        {guess && (
-          <span className="guess" title="Not visible in Dojo's output: an educated guess from your code">
-            {' '}
-            · best guess
-          </span>
-        )}
-      </p>
+    <div className={past ? 'card card-past' : 'card'}>
+      <div className="card-top">
+        <span className="card-label">
+          {label}
+          {guess && (
+            <span className="guess" title="Not visible in Dojo's output: an educated guess from your code">
+              {' '}· best guess
+            </span>
+          )}
+        </span>
+        <span className="steps" title={`Hint ${level} of ${MAX_LEVEL}`} aria-label={`Hint ${level} of ${MAX_LEVEL}`}>
+          {Array.from({ length: MAX_LEVEL }, (_, i) => (
+            <span key={i} className={i < level ? 'step on' : 'step'} />
+          ))}
+        </span>
+      </div>
       <p className="prewrap">{reply.message}</p>
       {reply.question && (
         <div className="next-step">
-          <span className="next-step-label">Next step</span>
+          <span className="next-step-label">Your next step</span>
           <p>{reply.question}</p>
         </div>
       )}
+      {footer && <div className="card-foot">{footer}</div>}
     </div>
   );
 }

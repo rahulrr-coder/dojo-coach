@@ -78,7 +78,7 @@ export function App() {
       )}
       <DueCards items={resolve.dueOthers} />
       {status === 'ready' && snapshot && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
-      {status === 'ready' && snapshot && <SnapshotView snapshot={snapshot} memory={memory} locked={resolve.locked} />}
+      {status === 'ready' && snapshot && <Coach snapshot={snapshot} memory={memory} locked={resolve.locked} />}
     </main>
   );
 }
@@ -130,85 +130,3 @@ function TestChip({ snapshot }: { snapshot: DojoSnapshot }) {
     </span>
   );
 }
-
-function SnapshotView({
-  snapshot,
-  memory,
-  locked,
-}: {
-  snapshot: DojoSnapshot;
-  memory: ChallengeMemory | null;
-  locked: boolean;
-}) {
-  const challenge = snapshot.challenge;
-  const testCase = snapshot.testResult?.selectedCase;
-  // A visible case whose output differs from the expected output.
-  const failingCase =
-    testCase && !testCase.hidden && testCase.output.trim() !== testCase.expectedOutput.trim()
-      ? testCase
-      : null;
-
-  return (
-    <>
-      <Coach snapshot={snapshot} memory={memory} locked={locked} />
-
-      {challenge && (
-        <details className="fold">
-          <summary>Problem details</summary>
-          <div className="fold-body">
-            {challenge.statement ? <p className="prewrap">{challenge.statement}</p> : <p className="muted">Statement not found</p>}
-            {challenge.inputFormat && (
-              <>
-                <h3>Input format</h3>
-                <p className="prewrap">{challenge.inputFormat}</p>
-              </>
-            )}
-            {challenge.outputFormat && (
-              <>
-                <h3>Output format</h3>
-                <p className="prewrap">{challenge.outputFormat}</p>
-              </>
-            )}
-            {challenge.constraints && (
-              <>
-                <h3>Constraints</h3>
-                <p className="prewrap">{challenge.constraints}</p>
-              </>
-            )}
-            {challenge.examples && (
-              <>
-                <h3>Examples</h3>
-                <p className="prewrap">{challenge.examples}</p>
-              </>
-            )}
-          </div>
-        </details>
-      )}
-
-      {failingCase && (
-        <details className="fold">
-          <summary>Failing case</summary>
-          <div className="fold-body">
-            <h3>Input</h3>
-            <pre>{failingCase.input || ' '}</pre>
-            <h3>Expected output</h3>
-            <pre>{failingCase.expectedOutput || ' '}</pre>
-            {failingCase.compilerMessage && (
-              <>
-                <h3>Compiler message</h3>
-                <pre>{failingCase.compilerMessage}</pre>
-              </>
-            )}
-            {(failingCase.output || !failingCase.compilerMessage) && (
-              <>
-                <h3>Your output</h3>
-                <pre>{failingCase.output || ' '}</pre>
-              </>
-            )}
-          </div>
-        </details>
-      )}
-    </>
-  );
-}
-

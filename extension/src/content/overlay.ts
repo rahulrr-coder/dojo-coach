@@ -34,30 +34,38 @@ iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; bac
 /* auto icon */
 .dc-icon { position: fixed; z-index: 2147483000; display: none; width: 44px; height: 44px; }
 .dc-icon.show { display: block; }
-.dc-icon button {
+.dc-icon > button {
   all: unset; box-sizing: border-box; position: relative; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
   background: #0E0D13; border: 1px solid rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center;
   box-shadow: 0 6px 24px rgba(0,0,0,.4); animation: icon-pop 400ms cubic-bezier(.2,.8,.2,1) both;
 }
-.dc-icon button:focus-visible { outline: 2px solid #F0B847; outline-offset: 3px; }
+.dc-icon > button:focus-visible { outline: 2px solid #F0B847; outline-offset: 3px; }
 .dc-icon img { width: 24px; height: 24px; display: block; }
 .dc-icon .dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: #F0B847; box-shadow: 0 0 0 2px #0E0D13; }
-.dc-icon button::after {
+.dc-icon > button::after {
   content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid rgba(239,56,55,.55);
   animation: icon-ring 2s ease-out 400ms infinite; pointer-events: none;
 }
+/* "Stuck?" popup: only after the student's own run fails. */
 .dc-icon .tag {
-  position: absolute; right: 52px; top: 10px; white-space: nowrap; pointer-events: none;
-  font: 500 12px/1 'JetBrains Mono', ui-monospace, Menlo, monospace; color: #F4F2F7;
-  background: rgba(14,13,19,.9); border: 1px solid rgba(255,255,255,.1); border-radius: 8px; padding: 6px 9px;
-  opacity: 0; animation: fade 300ms ease 1.2s both;
+  position: absolute; right: 54px; top: 2px; display: none; align-items: center; gap: 4px; white-space: nowrap;
+  font: 600 14px/1 'Space Grotesk', Inter, system-ui, sans-serif; color: #F4F2F7;
+  background: #0E0D13; border: 1px solid rgba(240,184,71,.55); border-radius: 12px; padding: 5px 6px 5px 4px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.4);
 }
+.dc-icon.ask .tag { display: flex; animation: pill-in 450ms cubic-bezier(.2,.8,.2,1) both; }
+.dc-icon .tag button { all: unset; cursor: pointer; border-radius: 8px; padding: 8px; }
+.dc-icon .tag button:focus-visible { outline: 2px solid #F0B847; }
+.dc-icon .tag .dismiss { color: #9B98A6; font-size: 16px; }
+/* locked (nothing tried yet): quiet icon */
+.dc-icon.quiet > button { opacity: .75; }
+.dc-icon.quiet > button::after, .dc-icon.quiet .dot { display: none; }
 @keyframes icon-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 @keyframes icon-ring { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.5); } }
 @media (prefers-reduced-motion: reduce) {
-  .dc-icon button { animation: fade 150ms linear both; }
-  .dc-icon button::after { animation: none; opacity: 0; }
-  .dc-icon .tag { animation: fade 150ms linear 0s both; }
+  .dc-icon > button { animation: fade 150ms linear both; }
+  .dc-icon > button::after { animation: none; opacity: 0; }
+  .dc-icon.ask .tag { animation: fade 150ms linear both; }
 }
 @media (prefers-reduced-motion: reduce) {
   .frame { transition: none; }
@@ -81,12 +89,21 @@ let syncTimer: number | undefined;
 let scanning = false;
 const scanned = new Set<string>(); // challenge ids whose sweep already played
 let scanInfo: (() => ScanInfo) | null = null;
+// From the "try it first" tracker: locked until own code was run; `failedRun` names a failing run.
+let coach = { locked: true, failedRun: '' };
+let seenRun = ''; // failed run the student has already opened or dismissed
 
 // False in a copy of this script left behind by an extension reload; any other
 // chrome.* call then throws "Extension context invalidated".
 const alive = () => !!chrome.runtime?.id;
 const extensionOrigin = () => new URL(chrome.runtime.getURL('')).origin;
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+export function setCoachState(next: { locked: boolean; failedRun: string }): void {
+  if (next.locked === coach.locked && next.failedRun === coach.failedRun) return;
+  coach = next;
+  scheduleReposition();
+}
 
 export function isInsideOverlay(node: Node | null): boolean {
   return !!host && !!node && (node === host || host.contains(node));
@@ -115,6 +132,7 @@ function applyBox(box: Box): void {
 // Recomputes every position that depends on the page layout.
 function reposition(): void {
   raf = 0;
+  if (view !== 'closed') seenRun = coach.failedRun; // the open panel already covers this run
   const vp = { width: window.innerWidth, height: window.innerHeight };
   const editor = editorBox();
   positionIcon(editor);
@@ -156,9 +174,22 @@ function ensureHost(): void {
   const dot = document.createElement('span');
   dot.className = 'dot';
   iconBtn.append(img, dot);
-  const tag = document.createElement('span');
+  const tag = document.createElement('div');
   tag.className = 'tag';
-  tag.textContent = 'Stuck?';
+  const ask = document.createElement('button');
+  ask.type = 'button';
+  ask.textContent = 'Stuck? I can help.';
+  ask.addEventListener('click', () => openFromIcon());
+  const dismiss = document.createElement('button');
+  dismiss.type = 'button';
+  dismiss.className = 'dismiss';
+  dismiss.setAttribute('aria-label', 'Dismiss');
+  dismiss.textContent = '×';
+  dismiss.addEventListener('click', () => {
+    seenRun = coach.failedRun;
+    scheduleReposition();
+  });
+  tag.append(ask, dismiss);
   icon.append(tag, iconBtn);
   iconBtn.addEventListener('click', () => openFromIcon());
   shadow.append(icon);
@@ -190,9 +221,10 @@ function ensureFrame(): void {
 // Opening the panel: the first time per challenge, the sweep plays first; later opens skip it.
 async function openPanel(): Promise<void> {
   if (scanning) return;
+  seenRun = coach.failedRun;
   const info = scanInfo?.();
   const regions = info ? Object.values(info.regions).some((r) => !!r) : false;
-  if (info && shadow && regions && info.key && !scanned.has(info.key) && !scanReduced()) {
+  if (!coach.locked && info && shadow && regions && info.key && !scanned.has(info.key) && !scanReduced()) {
     scanned.add(info.key);
     scanning = true;
     icon?.classList.remove('show');
@@ -215,6 +247,8 @@ function positionIcon(editor: Box | null): void {
   if (!icon) return;
   const show = !!editor && view === 'closed' && !scanning;
   icon.classList.toggle('show', show);
+  icon.classList.toggle('quiet', coach.locked);
+  icon.classList.toggle('ask', !!coach.failedRun && coach.failedRun !== seenRun);
   if (!show || !editor) return;
   const left = editor.left + editor.width - 56;
   const baseTop = editor.top + 12;
@@ -309,6 +343,8 @@ export function destroyOverlay(): void {
   editorWatch?.ro.disconnect();
   editorWatch = null;
   scanning = false;
+  coach = { locked: true, failedRun: '' };
+  seenRun = '';
   host = shadow = icon = iconBtn = frame = iframe = null;
   iconShift = 0;
   view = 'closed';

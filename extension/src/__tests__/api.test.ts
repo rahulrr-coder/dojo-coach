@@ -10,6 +10,7 @@ function snapshot(over: Partial<DojoSnapshot> = {}): DojoSnapshot {
     language: 'python',
     code: 'print(1)',
     updatedAt: 0,
+    attempt: { edited: true, unlocked: true },
     openedHints: [],
     challenge: {
       id: 'abc',

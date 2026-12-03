@@ -51,6 +51,8 @@ export interface DojoSnapshot {
   code: string | null; // null until Monaco has loaded
   language: Language; // from Monaco, else the workout URL, else 'python'
   testResult: TestResult | null; // null until the student runs the tests
+  // "Try it first" (shared/attempt.ts): own code written, and tests run with it.
+  attempt: { edited: boolean; unlocked: boolean };
   openedHints: string[]; // Dojo hints the student has already opened (never clicks "View Hint")
   updatedAt: number;
 }

@@ -10,6 +10,7 @@ const snap = (over: Partial<DojoSnapshot> = {}, selectedCase: ReturnType<typeof 
   ({
     challenge: { label: 'Challenge #4' },
     code: 'int x;\nint y;',
+    attempt: { edited: true, unlocked: true },
     openedHints: [],
     testResult: selectedCase ? { passed: 3, total: 15, text: '', selectedCase } : null,
     ...over,

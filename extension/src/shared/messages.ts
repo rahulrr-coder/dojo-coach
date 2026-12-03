@@ -58,3 +58,18 @@ export interface DojoSnapshot {
 export type PanelMessage =
   | { type: 'DOJO_SNAPSHOT'; snapshot: DojoSnapshot }
   | { type: 'DOJO_GET_SNAPSHOT' };
+
+// iframe (overlay panel) -> Dojo page, via window.parent.postMessage. Layout only: no student data.
+export const PANEL_SOURCE = 'dojo-coach-panel';
+export type LayoutView = 'full' | 'pill' | 'closed';
+export type LayoutMessage = { source: typeof PANEL_SOURCE; type: 'LAYOUT'; view: LayoutView };
+
+// Page -> panel: the toolbar icon was clicked.
+export type PageToolbarMessage = { type: 'TOGGLE_OVERLAY' };
+
+// Page -> overlay iframe: keeps the app's view in step with the frame (no student data).
+export const HOST_SOURCE = 'dojo-coach-host';
+export type HostViewMessage = { source: typeof HOST_SOURCE; type: 'VIEW'; view: 'full' | 'closed' };
+
+// Overlay iframe -> background: "which tab am I in?" (an iframe can't ask chrome.tabs itself).
+export type WhoAmIMessage = { type: 'WHO_AM_I' };

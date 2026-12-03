@@ -54,5 +54,19 @@
       ],
       "run_at": "document_idle"
     }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "sidepanel.html",
+        "sidepanel.js",
+        "assets/*",
+        "chunks/*",
+        "icons/*"
+      ],
+      "matches": [
+        "https://kalvium.community/*"
+      ]
+    }
   ]
 }

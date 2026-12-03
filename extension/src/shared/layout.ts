@@ -1,0 +1,10 @@
+import { PANEL_SOURCE, type LayoutMessage, type LayoutView } from './messages';
+
+// True when this app runs inside the in-page overlay iframe (?mode=overlay).
+export const isOverlay = () => document.documentElement.dataset.mode === 'overlay';
+
+// Tells the content script how big the overlay frame should be. No-op in the side panel.
+export function sendLayout(view: LayoutView): void {
+  if (!isOverlay()) return;
+  window.parent.postMessage({ source: PANEL_SOURCE, type: 'LAYOUT', view } satisfies LayoutMessage, '*');
+}

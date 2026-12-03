@@ -22,11 +22,23 @@ Dojo Coach sits next to the Dojo editor. It reads the problem, the student's cod
 
 ## How it works
 
+Dojo Coach is Dojo's **support wheels**: it shows up right inside the workout, reads the page itself, points at the spot without ever writing code, steps back so the student writes the fix, and is built to come off (the cold re-solve proves it did).
+
+1. **Icon.** On any `/dojo/workout/...` page a small icon appears at the top-right corner of the editor ("Stuck?"). No toolbar or menu needed.
+2. **Sweep.** The first click on a challenge plays a short scan: a grid, a sweeping band and corner brackets lock onto the problem, your code and the test result, with a small log of what was read. Later opens skip it.
+3. **Panel.** A frosted panel grows out of the icon. One main action: "Why did it fail?" after a fresh failing run, otherwise "Get a hint".
+4. **Thinking.** While the coach works, a terminal-style log lists real facts the extension already has (the compiler line, the failing case, earlier hints). It never shows the model's reasoning.
+5. **Answer.** The reply types out, with a gold "YOUR MOVE" box holding the question. The student can reply, ask for a bigger hint, or tap **"I'll fix it myself"**.
+6. **Your turn.** The panel shrinks into a small pill at the editor's corner. The editor stays fully usable. When the next test run lands, the panel reopens by itself.
+7. **Solved.** A win screen with the real score, hints used, runs, "0 lines from the coach", the skill the student practised, and the cold re-solve note.
+
+The Chrome **toolbar icon** toggles the same overlay. The Chrome **side panel** still works as a fallback and renders the same app.
+
 ```text
 Dojo page (problem, Monaco editor, test results)
         │
         ▼
-Extension (content script → sidebar → local storage)
+Extension (content scripts → in-page overlay / side panel → local storage)
         │
         ▼
 Backend (FastAPI: coaching prompts + no-code guard)
@@ -35,7 +47,7 @@ Backend (FastAPI: coaching prompts + no-code guard)
 Hosted LLM
 ```
 
-Student code and history stay in the browser's local storage. The backend forwards requests to the model and filters replies, and stores nothing.
+Student code and history stay in the browser's local storage. The backend forwards requests to the model and filters replies, and stores nothing. A **local backend is enough for SolveX**: no deployment is needed (the organisers accepted a local demo).
 
 ## Screenshot
 
@@ -70,7 +82,7 @@ npm run build      # outputs extension/dist
 1. Use a Chrome profile that is **not** managed by Kalvium. Managed profiles block unpacked extensions.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `extension/dist`.
 3. Open a coding workout at `https://kalvium.community/dojo/workout/...` (reload the tab if it was already open).
-4. Click the Dojo Coach toolbar icon (pin it from the puzzle-piece menu) to open the side panel.
+4. Click the Dojo Coach icon at the editor's top-right corner (or the toolbar icon, pinned from the puzzle-piece menu) to open the overlay. The side panel is also available from Chrome's side-panel menu.
 
 After changing code, run `npm run build` again, click the reload icon on the extension card, then reload the Dojo tab. The extension only runs on coding workouts, never on the belt test.
 
@@ -101,7 +113,8 @@ Build options (environment variables for `npm run build`):
 
 ```bash
 cd backend && pytest        # no-code guard, response format, language handling (model mocked)
-cd extension && npm test    # page parsing, language detection, request building, memory, cold re-solve
+cd extension && npm test    # page parsing, language detection, request building, memory, cold re-solve,
+                            # thinking log, skills and win screen, overlay geometry, LAYOUT validator, prefetch
 ```
 
 ## Monitoring

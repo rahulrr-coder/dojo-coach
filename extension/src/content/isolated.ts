@@ -12,13 +12,16 @@ import {
   type Challenge,
   type DojoSnapshot,
   type IsolatedToMain,
+  type PageToolbarMessage,
   type PanelMessage,
   type TestCase,
   type TestResult,
 } from '../shared/messages';
 import { BUILD_ID } from '../shared/build';
+import { initOverlay, isInsideOverlay, syncOverlay, toggleOverlay } from './overlay';
 import { isWorkoutPath } from '../shared/paths';
-import { languageFromPath, normalizeLanguage } from '../shared/language';
+import { languageFromPath, LANGUAGE_LABELS, looksLikeError, normalizeLanguage } from '../shared/language';
+import type { ScanInfo } from './scan';
 import {
   extractStatement,
   firstSentence,
@@ -274,17 +277,60 @@ window.addEventListener('message', (event: MessageEvent) => {
 // Editor typing churns the DOM constantly; code changes arrive via postMessage
 // instead, so mutations that are only inside the editor are ignored.
 const observer = new MutationObserver((mutations) => {
+  syncOverlay();
   if (!isWorkoutPage()) return;
-  if (mutations.every((m) => insideEditor(m.target))) return;
+  // Ignore the editor's own churn and anything inside our overlay, or its animation would loop.
+  if (mutations.every((m) => insideEditor(m.target) || isInsideOverlay(m.target))) return;
   scheduleSend();
 });
 observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 
-chrome.runtime.onMessage.addListener((msg: PanelMessage, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg: PanelMessage | PageToolbarMessage, _sender, sendResponse) => {
   if (msg?.type === 'DOJO_GET_SNAPSHOT') {
     sendResponse(isWorkoutPage() ? buildSnapshot() : null);
+  } else if (msg?.type === 'TOGGLE_OVERLAY') {
+    toggleOverlay(); // does nothing outside /dojo/workout
   }
 });
+
+// ---- Sweep info ------------------------------------------------------------
+// The three boxes the sweep points at, and the real facts for its log.
+function findRegions(): ScanInfo['regions'] {
+  const label = findLabel();
+  const banner = findText((t) => /You have passed/i.test(t))?.parentElement ?? null;
+  const editor = [...document.querySelectorAll(EDITOR_SELECTOR)].find(isVisible) ?? null;
+  return { problem: label ? findLeftPane(label.el) : null, code: editor, tests: banner };
+}
+
+function scanInfo(): ScanInfo {
+  const snap = buildSnapshot();
+  const c = snap.challenge;
+  const sections = c ? [c.statement, c.inputFormat, c.outputFormat, c.constraints, c.examples].filter((x) => x.trim()).length : 0;
+  const facts: string[] = [];
+  if (c) facts.push(`› problem ${c.label} · ${sections} ${sections === 1 ? 'section' : 'sections'}`);
+  const lines = snap.code ? snap.code.split('\n').length : 0;
+  facts.push(`› code ${LANGUAGE_LABELS[snap.language]} · ${lines} ${lines === 1 ? 'line' : 'lines'}`);
+  const r = snap.testResult;
+  if (r) {
+    const sc = r.selectedCase;
+    const kind = sc?.compilerMessage
+      ? 'compile error'
+      : sc?.hidden
+        ? 'hidden case'
+        : sc && looksLikeError(sc.output)
+          ? 'runtime error'
+          : r.passed === r.total
+            ? 'all passing'
+            : 'wrong output';
+    facts.push(`› tests ${r.passed}/${r.total} · ${kind}`);
+  } else {
+    facts.push('› tests not run yet');
+  }
+  facts.push('✓ ready');
+  return { key: snap.challengeKey, regions: findRegions(), facts };
+}
+
+initOverlay(scanInfo);
 
 requestCode();
 scheduleSend();

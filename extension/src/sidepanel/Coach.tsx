@@ -10,9 +10,16 @@ import {
   type CoachResponse,
   type Mode,
 } from './api';
-import { buildTeachPrompt } from '../shared/teachPrompt';
+import { prefetch, prefetchKey, takePrefetched } from '../shared/prefetch';
+import { thinkingSteps } from '../shared/thinking';
+import { ThinkingLog } from './ThinkingLog';
+import { useTypewriter } from './useTypewriter';
+import { introCopy } from '../shared/introCopy';
+import { TeachFooter } from './TeachFooter';
 import { loadThread, saveThread, toSaved, type Entry, type Thread } from '../shared/thread';
 import { buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
+
+const MIN_CACHED_THINK_MS = 600; // a cached answer still shows a short thinking log
 
 const CATEGORY_LABELS: Record<Category, string> = {
   approach: 'Hint',
@@ -29,18 +36,26 @@ export function Coach({
   snapshot,
   memory,
   locked = false,
+  onBusy,
+  onYourTurn,
+  prefetchOk = true,
 }: {
   snapshot: DojoSnapshot;
   memory: ChallengeMemory | null;
   locked?: boolean;
+  onBusy?: (busy: boolean) => void;
+  onYourTurn?: () => void;
+  prefetchOk?: boolean; // false while the overlay is closed: no background requests then
 }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [manualPrompt, setManualPrompt] = useState('');
+  // The facts shown while waiting, and how long the wait took (set when the reply lands).
+  const [thinking, setThinking] = useState<{ steps: string[]; done: boolean; seconds: number } | null>(null);
+  // Only the newest reply types itself out; restored threads render instantly.
+  const [typingReply, setTypingReply] = useState<CoachResponse | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   // The challenge whose saved conversation is loaded; nothing is saved until then,
   // so an empty state never overwrites a stored conversation.
@@ -60,8 +75,8 @@ export function Coach({
     setEntries([]);
     setDraft('');
     setError('');
-    setCopied(false);
-    setManualPrompt('');
+    setThinking(null);
+    setTypingReply(null);
     setLoadedFor('');
     if (!challengeId) return;
     let live = true;
@@ -84,21 +99,30 @@ export function Coach({
   }, [challengeId, loadedFor, thread, entries, draft]);
 
   useEffect(() => {
+    onBusy?.(loading);
+  }, [loading, onBusy]);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [entries.length, loading]);
 
   async function ask(next: Thread, studentReply = '') {
     setLoading(true);
     setError('');
+    const startedAt = Date.now();
+    setThinking({ steps: thinkingSteps(snapshot, next.mode, memory), done: false, seconds: 0 });
     if (studentReply) setEntries((e) => [...e, { kind: 'student', text: studentReply.trim() }]);
     try {
       // Uses the latest snapshot, so the coach sees the current code and test result.
       // The summary covers earlier hints and replies, so this hint builds on them.
       const summary = buildHistorySummary(memory);
-      const res = await callCoach(
-        next.endpoint,
-        buildRequest(snapshot, next.mode, next.level, studentReply, summary),
-      );
+      // V8: a level-1 diagnosis for this failure may already be on its way or done.
+      const cached =
+        !studentReply && next.mode === 'debug' && next.level === 1 ? takePrefetched(prefetchKey(challengeId, failure)) : undefined;
+      const live = () => callCoach(next.endpoint, buildRequest(snapshot, next.mode, next.level, studentReply, summary));
+      const res = cached
+        ? await Promise.all([cached.catch(live), new Promise((r) => window.setTimeout(r, MIN_CACHED_THINK_MS))]).then(([r]) => r)
+        : await live();
       const ref = refOf(snapshot);
       if (ref) {
         void recordHint(ref, {
@@ -111,26 +135,15 @@ export function Coach({
         if (studentReply.trim()) void recordReply(ref, studentReply.trim());
       }
       setThread(next);
+      setThinking((t) => (t ? { ...t, done: true, seconds: (Date.now() - startedAt) / 1000 } : t));
+      setTypingReply(res);
       setEntries((e) => [...e, { kind: 'coach', reply: res, level: next.level, mode: next.mode }]);
       if (studentReply) setDraft('');
     } catch (err) {
+      setThinking(null);
       setError(err instanceof CoachError ? err.message : `Unexpected error: ${String(err)}`);
     } finally {
       setLoading(false);
-    }
-  }
-
-  // Must run straight from the click so the browser allows the clipboard write.
-  async function copyPrompt() {
-    const text = buildTeachPrompt(snapshot, memory);
-    try {
-      await navigator.clipboard.writeText(text);
-      setManualPrompt('');
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-      setManualPrompt(text); // show it so the student can select and copy it
     }
   }
 
@@ -175,12 +188,62 @@ export function Coach({
       ? shownCase
       : null;
 
+  const intro = introCopy(snapshot, freshFailure);
+  // V8: when a fresh failing run lands, fetch the level-1 diagnosis quietly (once per failure),
+  // never while a cold re-solve locks the coach or while the overlay is closed.
+  useEffect(() => {
+    if (!freshFailure || locked || !prefetchOk || !hasChallenge || inDebug || !challengeId) return;
+    prefetch(prefetchKey(challengeId, failure), () =>
+      callCoach('/diagnose', buildRequest(snapshot, 'debug', 1, '', buildHistorySummary(memory))),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challengeId, failure, freshFailure, locked, prefetchOk, hasChallenge, inDebug]);
+
+  // Keys are absolute entry indexes, so a card keeps its typewriter state while the list grows.
+  const rows: ReactNode[] = recent.map((entry, i) => {
+    const key = `e${cut + i}`;
+    return entry.kind === 'coach' ? (
+      <ReplyCard
+        key={key}
+        reply={entry.reply}
+        mode={entry.mode}
+        level={entry.level}
+        typing={entry.reply === typingReply}
+        footer={
+          live && thread && i === recent.length - 1 && entry.mode === thread.mode ? (
+            <>
+              <button type="button" className="primary fix-it" onClick={() => onYourTurn?.()}>
+                I'll fix it myself
+              </button>
+              {deeper ? (
+                <button type="button" className="deeper" disabled={loading} onClick={() => void ask(deeper)}>
+                  Still stuck? Bigger hint
+                </button>
+              ) : (
+                <span className="last-hint">That was the last hint. Your move.</span>
+              )}
+            </>
+          ) : null
+        }
+      />
+    ) : (
+      <p key={key} className="bubble">{entry.text}</p>
+    );
+  });
+  if (thinking) {
+    // While waiting the log sits last; once the reply lands it stays just above that reply.
+    const at = thinking.done ? rows.length - 1 : rows.length;
+    rows.splice(Math.max(at, 0), 0, <ThinkingLog key="think" steps={thinking.steps} done={thinking.done} seconds={thinking.seconds} />);
+  }
+
+
   return (
     <section className="coach">
       {entries.length === 0 && !loading && !locked && (
         <div className="intro">
-          <p className="intro-title">{freshFailure ? 'Tests failing? Let’s find out why.' : 'Stuck? I’ll point you to the next step.'}</p>
-          <p className="intro-sub">I guide you there. I never write the code.</p>
+          {intro.label && <p className="intro-label">{intro.label}</p>}
+          <p className="intro-title">{intro.title}</p>
+          <p className="intro-sub">{intro.sub}</p>
         </div>
       )}
 
@@ -223,34 +286,7 @@ export function Coach({
       )}
 
       <div className="thread">
-        {recent.map((entry, i) =>
-          entry.kind === 'coach' ? (
-            <ReplyCard
-              key={i}
-              reply={entry.reply}
-              mode={entry.mode}
-              level={entry.level}
-              footer={
-                live && thread && i === recent.length - 1 && entry.mode === thread.mode ? (
-                  deeper ? (
-                    <button type="button" className="deeper" disabled={loading} onClick={() => void ask(deeper)}>
-                      Still stuck? Show a bigger hint
-                    </button>
-                  ) : (
-                    <span className="last-hint">That was the last hint. Your move.</span>
-                  )
-                ) : null
-              }
-            />
-          ) : (
-            <p key={i} className="bubble">{entry.text}</p>
-          ),
-        )}
-        {loading && (
-          <p className="loading">
-            <span className="spinner" aria-hidden="true" /> Thinking…
-          </p>
-        )}
+        {rows}
         {error && <p className="error">{error}</p>}
         <div ref={endRef} />
       </div>
@@ -272,34 +308,18 @@ export function Coach({
                 if (draft.trim() && !loading) void ask(thread, draft);
               }
             }}
-            placeholder="Reply to the coach…"
+            placeholder="Think out loud: what do you see?"
             rows={1}
             maxLength={2000}
             disabled={loading}
           />
-          <button type="submit" className="primary send" disabled={loading || !draft.trim()}>
-            Send
+          <button type="submit" className="primary send" aria-label="Send" disabled={loading || !draft.trim()}>
+            ↑
           </button>
         </form>
       )}
 
-      <div className="teach">
-        <button
-          type="button"
-          className="link quiet"
-          disabled={locked || !hasChallenge}
-          onClick={() => void copyPrompt()}
-          title="Copies a tutoring prompt for ChatGPT, Gemini or any AI. It's a better way to use AI, not a lock: if you ask it for the answer, it may give in."
-        >
-          {copied ? 'Copied' : 'Prefer your own AI? Copy a tutor prompt'}
-        </button>
-        {manualPrompt && (
-          <>
-            <p className="muted small">Couldn't copy automatically: select and copy this text.</p>
-            <textarea className="manual-prompt" readOnly value={manualPrompt} rows={6} onFocus={(e) => e.currentTarget.select()} />
-          </>
-        )}
-      </div>
+      <TeachFooter snapshot={snapshot} memory={memory} locked={locked} resetKey={challengeId} />
     </section>
   );
 }
@@ -332,19 +352,22 @@ function ReplyCard({
   mode,
   level,
   past = false,
+  typing = false,
   footer = null,
 }: {
   reply: CoachResponse;
   mode: Mode;
   level: number;
   past?: boolean;
+  typing?: boolean;
   footer?: ReactNode;
 }) {
   const label = mode === 'debug' ? CATEGORY_LABELS[reply.category] ?? reply.category : 'Hint';
   // Hard rule 2: a diagnosis says whether it was seen or guessed. Only a guess is worth flagging.
   const guess = mode === 'debug' && reply.evidence === 'likely';
+  const [shown, done, finish] = useTypewriter(reply.message, typing);
   return (
-    <div className={past ? 'card card-past' : 'card'}>
+    <div className={past ? 'card card-past' : 'card'} onClick={done ? undefined : finish}>
       <div className="card-top">
         <span className="card-label">
           {label}
@@ -360,14 +383,14 @@ function ReplyCard({
           ))}
         </span>
       </div>
-      <p className="prewrap">{reply.message}</p>
-      {reply.question && (
+      <p className="prewrap">{shown}</p>
+      {done && reply.question && (
         <div className="next-step">
-          <span className="next-step-label">Your next step</span>
+          <span className="next-step-label">Your move</span>
           <p>{reply.question}</p>
         </div>
       )}
-      {footer && <div className="card-foot">{footer}</div>}
+      {done && footer && <div className="card-foot">{footer}</div>}
     </div>
   );
 }

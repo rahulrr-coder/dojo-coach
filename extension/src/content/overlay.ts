@@ -1,0 +1,323 @@
+// Everything Dojo Coach draws on the Dojo page lives here, inside ONE closed shadow root
+// on #dojo-coach-root: the frosted panel frame (backing div + extension iframe).
+// Only active on /dojo/workout pages. See docs/REDESIGN.md.
+
+import { HOST_SOURCE, type HostViewMessage, type LayoutView } from '../shared/messages';
+import { parseLayoutMessage } from '../shared/layoutMessage';
+import { fullBox, pillBox, type Box } from '../shared/overlayGeometry';
+import { isWorkoutPath } from '../shared/paths';
+import { reducedMotion as scanReduced, runScan, type ScanInfo } from './scan';
+
+export const ROOT_ID = 'dojo-coach-root';
+const EDITOR_SELECTOR = '.monaco-editor';
+
+const CSS = `
+:host { all: initial; }
+.frame {
+  position: fixed; z-index: 2147483000; display: none; overflow: hidden;
+  border-radius: 22px; border: 1px solid rgba(255,255,255,.08);
+  box-shadow: 0 24px 80px rgba(0,0,0,.45);
+  transform-origin: top right;
+  transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease, border-radius .25s ease;
+}
+.frame.open { display: block; }
+.frame.pill { border-radius: 18px; }
+.backing { position: absolute; inset: 0; backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
+iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; }
+.grow { animation: grow 550ms cubic-bezier(.2,.8,.2,1) both; }
+.shrink { animation: shrink 350ms cubic-bezier(.4,0,1,1) both; }
+.pill-in { animation: pill-in 450ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes grow { from { opacity: 0; transform: translate(30px,-30px) scale(.55); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes shrink { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: translate(30px,-30px) scale(.55); filter: blur(10px); } }
+@keyframes pill-in { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+/* auto icon */
+.dc-icon { position: fixed; z-index: 2147483000; display: none; width: 44px; height: 44px; }
+.dc-icon.show { display: block; }
+.dc-icon button {
+  all: unset; box-sizing: border-box; position: relative; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+  background: #0E0D13; border: 1px solid rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 6px 24px rgba(0,0,0,.4); animation: icon-pop 400ms cubic-bezier(.2,.8,.2,1) both;
+}
+.dc-icon button:focus-visible { outline: 2px solid #F0B847; outline-offset: 3px; }
+.dc-icon img { width: 24px; height: 24px; display: block; }
+.dc-icon .dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: #F0B847; box-shadow: 0 0 0 2px #0E0D13; }
+.dc-icon button::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid rgba(239,56,55,.55);
+  animation: icon-ring 2s ease-out 400ms infinite; pointer-events: none;
+}
+.dc-icon .tag {
+  position: absolute; right: 52px; top: 10px; white-space: nowrap; pointer-events: none;
+  font: 500 12px/1 'JetBrains Mono', ui-monospace, Menlo, monospace; color: #F4F2F7;
+  background: rgba(14,13,19,.9); border: 1px solid rgba(255,255,255,.1); border-radius: 8px; padding: 6px 9px;
+  opacity: 0; animation: fade 300ms ease 1.2s both;
+}
+@keyframes icon-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+@keyframes icon-ring { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) {
+  .dc-icon button { animation: fade 150ms linear both; }
+  .dc-icon button::after { animation: none; opacity: 0; }
+  .dc-icon .tag { animation: fade 150ms linear 0s both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frame { transition: none; }
+  .grow, .pill-in { animation: fade 150ms linear both; }
+  .shrink { animation: none; }
+}
+`;
+
+let host: HTMLDivElement | null = null;
+let shadow: ShadowRoot | null = null;
+let icon: HTMLDivElement | null = null;
+let iconBtn: HTMLButtonElement | null = null;
+let iconShift = 0; // 48 when Dojo has a control under the icon
+let editorWatch: { el: Element; ro: ResizeObserver } | null = null;
+let frame: HTMLDivElement | null = null;
+let iframe: HTMLIFrameElement | null = null;
+let view: LayoutView = 'closed';
+let raf = 0;
+let listening = false;
+let scanning = false;
+const scanned = new Set<string>(); // challenge ids whose sweep already played
+let scanInfo: (() => ScanInfo) | null = null;
+
+const extensionOrigin = () => new URL(chrome.runtime.getURL('')).origin;
+const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+export function isInsideOverlay(node: Node | null): boolean {
+  return !!host && !!node && (node === host || host.contains(node));
+}
+
+function editorBox(): Box | null {
+  for (const el of document.querySelectorAll(EDITOR_SELECTOR)) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) return { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+  return null;
+}
+
+function applyBox(box: Box): void {
+  if (!frame) return;
+  frame.style.left = `${box.left}px`;
+  frame.style.top = `${box.top}px`;
+  frame.style.width = `${box.width}px`;
+  frame.style.height = `${box.height}px`;
+}
+
+// Recomputes every position that depends on the page layout.
+function reposition(): void {
+  raf = 0;
+  const vp = { width: window.innerWidth, height: window.innerHeight };
+  const editor = editorBox();
+  positionIcon(editor);
+  if (!frame || view === 'closed') return;
+  applyBox(view === 'pill' ? pillBox(editor, vp) : fullBox(editor, vp));
+}
+
+export function scheduleReposition(): void {
+  if (!raf) raf = window.requestAnimationFrame(reposition);
+}
+
+function tellApp(next: 'full' | 'closed'): void {
+  const msg: HostViewMessage = { source: HOST_SOURCE, type: 'VIEW', view: next };
+  iframe?.contentWindow?.postMessage(msg, '*');
+}
+
+function ensureHost(): void {
+  if (host) return;
+  document.getElementById(ROOT_ID)?.remove(); // a stale copy left by a reloaded extension
+  host = document.createElement('div');
+  host.id = ROOT_ID;
+  host.style.cssText = 'position:fixed;inset:0;width:0;height:0;z-index:2147483000;';
+  shadow = host.attachShadow({ mode: 'closed' });
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  shadow.append(style);
+
+  icon = document.createElement('div');
+  icon.className = 'dc-icon';
+  iconBtn = document.createElement('button');
+  iconBtn.type = 'button';
+  iconBtn.setAttribute('aria-label', 'Open Dojo Coach');
+  const img = document.createElement('img');
+  img.alt = '';
+  img.src = chrome.runtime.getURL('icons/logo.svg');
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  iconBtn.append(img, dot);
+  const tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.textContent = 'Stuck?';
+  icon.append(tag, iconBtn);
+  iconBtn.addEventListener('click', () => openFromIcon());
+  shadow.append(icon);
+  document.documentElement.append(host);
+
+  if (!listening) {
+    listening = true;
+    window.addEventListener('message', onMessage);
+    window.addEventListener('resize', scheduleReposition);
+    window.addEventListener('scroll', scheduleReposition, true);
+  }
+}
+
+// The panel frame (and its iframe) is only built on the first open.
+function ensureFrame(): void {
+  ensureHost();
+  if (frame || !shadow) return;
+  frame = document.createElement('div');
+  frame.className = 'frame';
+  const backing = document.createElement('div');
+  backing.className = 'backing';
+  iframe = document.createElement('iframe');
+  iframe.title = 'Dojo Coach';
+  iframe.src = chrome.runtime.getURL('sidepanel.html?mode=overlay');
+  frame.append(backing, iframe);
+  shadow.append(frame);
+}
+
+// Opening the panel: the first time per challenge, the sweep plays first; later opens skip it.
+async function openPanel(): Promise<void> {
+  if (scanning) return;
+  const info = scanInfo?.();
+  const regions = info ? Object.values(info.regions).some((r) => !!r) : false;
+  if (info && shadow && regions && info.key && !scanned.has(info.key) && !scanReduced()) {
+    scanned.add(info.key);
+    scanning = true;
+    icon?.classList.remove('show');
+    try {
+      await runScan(shadow, info);
+    } finally {
+      scanning = false;
+    }
+    if (!host) return; // torn down meanwhile
+  }
+  setView('full');
+}
+
+function openFromIcon(): void {
+  void openPanel();
+}
+
+// Keeps the icon glued to the editor's top-right corner and out of Dojo's own controls.
+function positionIcon(editor: Box | null): void {
+  if (!icon) return;
+  const show = !!editor && view === 'closed' && !scanning;
+  icon.classList.toggle('show', show);
+  if (!show || !editor) return;
+  const left = editor.left + editor.width - 56;
+  const baseTop = editor.top + 12;
+  // Something clickable of Dojo's under the icon's centre? Then step 48 px down.
+  const hit = document.elementFromPoint(left + 22, baseTop + 22);
+  if (hit && hit !== host) {
+    const control = hit.closest('button, a, [role="button"], input, select');
+    iconShift = control && !hit.closest(EDITOR_SELECTOR) ? 48 : 0;
+  }
+  icon.style.left = `${left}px`;
+  icon.style.top = `${baseTop + iconShift}px`;
+}
+
+function watchEditor(editor: Element | null): void {
+  if (editorWatch?.el === editor) return;
+  editorWatch?.ro.disconnect();
+  editorWatch = null;
+  if (!editor) return;
+  const ro = new ResizeObserver(scheduleReposition);
+  ro.observe(editor);
+  editorWatch = { el: editor, ro };
+}
+
+function onMessage(event: MessageEvent): void {
+  const msg = parseLayoutMessage(event, extensionOrigin(), iframe?.contentWindow);
+  if (msg) setView(msg.view);
+}
+
+export function getView(): LayoutView {
+  return view;
+}
+
+export function setView(next: LayoutView): void {
+  if (next === view || !isWorkoutPath(location.pathname)) return;
+  ensureFrame();
+  if (!frame) return;
+  const from = view;
+  view = next;
+  frame.classList.remove('grow', 'shrink', 'pill-in');
+
+  if (next === 'closed') {
+    const hide = () => {
+      if (view === 'closed') frame?.classList.remove('open', 'pill');
+    };
+    if (reducedMotion()) hide();
+    else {
+      frame.classList.add('shrink');
+      frame.addEventListener('animationend', hide, { once: true });
+    }
+    tellApp('closed');
+    reposition();
+    const active = document.activeElement;
+    if (!active || active === document.body) iconBtn?.focus(); // keyboard users land back on the icon
+    return;
+  }
+
+  frame.classList.toggle('pill', next === 'pill');
+  icon?.classList.remove('show');
+  if (from === 'closed') {
+    reposition();
+    frame.classList.add('open', next === 'pill' ? 'pill-in' : 'grow');
+    if (next === 'full') tellApp('full');
+  } else if (next === 'pill') {
+    reposition();
+    frame.classList.add('pill-in');
+  } else {
+    reposition();
+    frame.classList.add('grow');
+  }
+}
+
+export function toggleOverlay(): void {
+  if (!isWorkoutPath(location.pathname)) return;
+  if (view === 'closed') void openPanel();
+  else setView('closed');
+}
+
+export function destroyOverlay(): void {
+  window.cancelAnimationFrame(raf);
+  raf = 0;
+  host?.remove();
+  document.getElementById(ROOT_ID)?.remove();
+  editorWatch?.ro.disconnect();
+  editorWatch = null;
+  scanning = false;
+  host = shadow = icon = iconBtn = frame = iframe = null;
+  iconShift = 0;
+  view = 'closed';
+  if (listening) {
+    listening = false;
+    window.removeEventListener('message', onMessage);
+    window.removeEventListener('resize', scheduleReposition);
+    window.removeEventListener('scroll', scheduleReposition, true);
+  }
+}
+
+// Called every ~500 ms and on DOM changes: tears down when we leave a workout
+// (SPA navigation) or the extension context died (reloaded extension).
+export function syncOverlay(): void {
+  if (!chrome.runtime?.id || !isWorkoutPath(location.pathname)) {
+    destroyOverlay();
+    return;
+  }
+  const editor = document.querySelector(EDITOR_SELECTOR);
+  if (editor && !host) ensureHost();
+  if (host) {
+    watchEditor(editor);
+    scheduleReposition();
+  }
+}
+
+export function initOverlay(getScanInfo: () => ScanInfo): void {
+  scanInfo = getScanInfo;
+  document.getElementById(ROOT_ID)?.remove(); // a stale copy left by a reloaded extension
+  window.setInterval(syncOverlay, 500);
+  syncOverlay();
+}

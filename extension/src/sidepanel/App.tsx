@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { BUILD_ID } from '../shared/build';
 import { Coach } from './Coach';
+import { WinCard } from './WinCard';
+import { failureSignature } from '../shared/nextStep';
+import { showWin } from '../shared/skill';
+import { DEFAULT_DEMO_MODE, firstDelay, timeUntil } from '../shared/resolve';
 import { useChallengeMemory } from './useMemory';
 import { useResolve } from './useResolve';
 import { ComparisonCard, DueCards } from './ResolveCards';
 import { attemptTrail, type ChallengeMemory } from '../shared/memory';
 import type { DojoSnapshot, PanelMessage } from '../shared/messages';
 import { LANGUAGE_LABELS } from '../shared/language';
+import { isOverlay, sendLayout } from '../shared/layout';
+import { HOST_SOURCE, type HostViewMessage, type WhoAmIMessage } from '../shared/messages';
+import { TeachFooter } from './TeachFooter';
 import './styles.css';
 
 type Status = 'loading' | 'ready' | 'not-connected';
@@ -17,19 +24,69 @@ export function App() {
   const activeTabId = useRef<number | null>(null);
   const memory = useChallengeMemory(status === 'ready' ? snapshot : null);
   const resolve = useResolve(status === 'ready' ? snapshot : null, memory);
+  const [busy, setBusy] = useState(false); // a coach request is in flight
+  const [overlayClosed, setOverlayClosed] = useState(false); // overlay hidden: don't prefetch
+  const [view, setViewState] = useState<'full' | 'pill'>('full');
+  const sig = snapshot ? failureSignature(snapshot) : '';
+  const pillSig = useRef('');
+
+  const setView = (next: 'full' | 'pill') => {
+    if (next === 'pill') pillSig.current = sig; // a new run after this moment reopens the panel
+    setViewState(next);
+    sendLayout(next);
+  };
+  const close = () => {
+    setViewState('full');
+    setOverlayClosed(true);
+    sendLayout('closed');
+  };
+
+  // Overlay only: the page tells us when it opens or closes the frame, and Esc minimises.
+  useEffect(() => {
+    if (!isOverlay()) return;
+    const onHost = (e: MessageEvent) => {
+      const d = e.data as Partial<HostViewMessage> | null;
+      if (e.source !== window.parent || d?.source !== HOST_SOURCE || d.type !== 'VIEW') return;
+      setViewState('full'); // opened or closed from outside: always start from the full view
+      setOverlayClosed(d.view === 'closed');
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setView('pill');
+    };
+    window.addEventListener('message', onHost);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('message', onHost);
+      window.removeEventListener('keydown', onKey);
+    };
+  });
+
+  // While the student fixes their code, a new test run brings the panel back by itself.
+  useEffect(() => {
+    if (view === 'pill' && sig !== pillSig.current) {
+      setViewState('full');
+      sendLayout('full');
+    }
+  }, [view, sig]);
 
   useEffect(() => {
     // Ask the active tab's content script for its current state.
     async function loadActiveTab() {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      activeTabId.current = tab?.id ?? null;
-      if (tab?.id === undefined) {
+      // In the overlay, "the tab" is the one this iframe lives in, not the active one.
+      let tabId: number | undefined;
+      if (isOverlay()) {
+        tabId = ((await chrome.runtime.sendMessage({ type: 'WHO_AM_I' } satisfies WhoAmIMessage)) as number | null) ?? undefined;
+      } else {
+        tabId = (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+      }
+      activeTabId.current = tabId ?? null;
+      if (tabId === undefined) {
         setSnapshot(null);
         setStatus('not-connected');
         return;
       }
       try {
-        const res = (await chrome.tabs.sendMessage(tab.id, {
+        const res = (await chrome.tabs.sendMessage(tabId, {
           type: 'DOJO_GET_SNAPSHOT',
         } satisfies PanelMessage)) as DojoSnapshot | null;
         setSnapshot(res);
@@ -51,7 +108,7 @@ export function App() {
 
     const onActivated = () => void loadActiveTab();
     chrome.runtime.onMessage.addListener(onMessage);
-    chrome.tabs.onActivated.addListener(onActivated);
+    if (!isOverlay()) chrome.tabs.onActivated.addListener(onActivated);
     void loadActiveTab();
     return () => {
       chrome.runtime.onMessage.removeListener(onMessage);
@@ -59,9 +116,46 @@ export function App() {
     };
   }, []);
 
+  const overlay = isOverlay();
+  if (view === 'pill' && overlay) {
+    return (
+      <div className="turn-pill">
+        <img src="icons/logo.svg" alt="" width={28} height={28} />
+        <div className="turn-text">
+          <strong>Your turn</strong>
+          <span>Fix it, then Run Tests. I'm watching.</span>
+        </div>
+        <button type="button" className="primary" onClick={() => setView('full')}>
+          Open
+        </button>
+      </div>
+    );
+  }
+
+  const ready = status === 'ready' && snapshot;
+  const win = !!ready && showWin(snapshot.testResult, memory) && resolve.current?.status !== 'passed';
+  const resolveNote =
+    memory && memory.maxLevelUsed >= 2 && !resolve.current
+      ? `This one comes back in ${timeUntil(firstDelay(DEFAULT_DEMO_MODE))} for a cold re-solve, to see if it stuck.`
+      : '';
+
   return (
     <main>
-      <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null} />
+      {view === 'pill' && (
+        <div className="turn-banner">
+          <span>
+            <strong>Your turn.</strong> Fix it, then Run Tests. I'm watching.
+          </span>
+          <button type="button" className="link" onClick={() => setView('full')}>
+            Open
+          </button>
+        </div>
+      )}
+      <div className={busy ? 'hairline busy' : 'hairline'} aria-hidden="true" />
+      <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null}
+        onMinimise={() => setView('pill')}
+        onClose={close}
+      />
       {status === 'loading' && <p className="muted">Connecting to the Dojo tab…</p>}
       {status === 'not-connected' && (
         <p className="muted">
@@ -77,13 +171,38 @@ export function App() {
         </p>
       )}
       <DueCards items={resolve.dueOthers} />
-      {status === 'ready' && snapshot && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
-      {status === 'ready' && snapshot && <Coach snapshot={snapshot} memory={memory} locked={resolve.locked} />}
+      {ready && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
+      {ready && !win && (
+        <Coach
+          snapshot={snapshot}
+          memory={memory}
+          locked={resolve.locked}
+          onBusy={setBusy}
+          prefetchOk={!overlayClosed}
+          onYourTurn={() => setView('pill')}
+        />
+      )}
+      {ready && win && memory && snapshot.testResult && (
+        <>
+          <WinCard result={snapshot.testResult} memory={memory} resolveNote={resolveNote} />
+          <TeachFooter snapshot={snapshot} memory={memory} locked={resolve.locked} resetKey={snapshot.challengeKey} />
+        </>
+      )}
     </main>
   );
 }
 
-function Header({ snapshot, memory }: { snapshot: DojoSnapshot | null; memory: ChallengeMemory | null }) {
+function Header({
+  snapshot,
+  memory,
+  onMinimise,
+  onClose,
+}: {
+  snapshot: DojoSnapshot | null;
+  memory: ChallengeMemory | null;
+  onMinimise: () => void;
+  onClose: () => void;
+}) {
   const challenge = snapshot?.challenge ?? null;
   // title is "Challenge #N: <first sentence>"; the label is shown separately.
   const summary = challenge ? challenge.title.replace(challenge.label, '').replace(/^[\s:.-]+/, '') : '';
@@ -103,6 +222,16 @@ function Header({ snapshot, memory }: { snapshot: DojoSnapshot | null; memory: C
             </span>
           )}
           {snapshot && <TestChip snapshot={snapshot} />}
+          {isOverlay() && (
+            <>
+              <button type="button" className="win-btn" aria-label="Minimise" onClick={onMinimise}>
+                –
+              </button>
+              <button type="button" className="win-btn" aria-label="Close" onClick={onClose}>
+                ×
+              </button>
+            </>
+          )}
         </div>
       </div>
       {challenge && (

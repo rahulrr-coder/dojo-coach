@@ -27,12 +27,11 @@ export function TeachFooter({
   // Must run straight from the click so the browser allows the clipboard write.
   async function copyPrompt() {
     const text = buildTeachPrompt(snapshot, memory);
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       setManualPrompt('');
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } else {
       setCopied(false);
       setManualPrompt(text); // show it so the student can select and copy it
     }
@@ -64,4 +63,34 @@ export function TeachFooter({
       )}
     </div>
   );
+}
+
+// The Clipboard API can be blocked inside the overlay iframe by the page's permissions
+// policy. Check before calling it (so Chrome logs no violation), then fall back to the
+// older copy command on a hidden textarea, which still works from the click.
+async function copyText(text: string): Promise<boolean> {
+  const policy = (document as Document & { permissionsPolicy?: { allowsFeature(f: string): boolean } }).permissionsPolicy;
+  const apiAllowed = !policy || policy.allowsFeature('clipboard-write');
+  if (apiAllowed && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // fall through to the copy command
+    }
+  }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.cssText = 'position:fixed;top:-1000px;opacity:0;';
+  document.body.append(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
 }

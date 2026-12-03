@@ -235,6 +235,8 @@ function ensureFrame(): void {
   iframe = document.createElement('iframe');
   iframe.title = 'Dojo Coach';
   iframe.src = chrome.runtime.getURL('sidepanel.html?mode=overlay');
+  // "Copy prompt for another AI" needs the clipboard; an iframe gets it only when allowed.
+  iframe.allow = 'clipboard-write';
   const corners = ['tl', 'tr', 'bl', 'br'].map((c) => {
     const el = document.createElement('i');
     el.className = `corner ${c}`;

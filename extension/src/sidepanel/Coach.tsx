@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { failureSignature, isStale, nextFor } from '../shared/nextStep';
 import type { DojoSnapshot } from '../shared/messages';
 import {
   buildRequest,
@@ -14,7 +15,7 @@ import { loadThread, saveThread, toSaved, type Entry, type Thread } from '../sha
 import { buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
 
 const CATEGORY_LABELS: Record<Category, string> = {
-  approach: 'Approach',
+  approach: 'Hint',
   syntax: 'Syntax error',
   runtime: 'Runtime error',
   logic: 'Logic',
@@ -45,6 +46,13 @@ export function Coach({
   // so an empty state never overwrites a stored conversation.
   const [loadedFor, setLoadedFor] = useState('');
   const challengeId = snapshot.challengeKey;
+
+  // The code as it was when the current test result appeared. If the student edits
+  // after that, the result is stale: we ask them to re-run instead of diagnosing old code.
+  const failure = failureSignature(snapshot);
+  const runCode = useRef<{ sig: string; code: string | null }>({ sig: '', code: null });
+  if (runCode.current.sig !== failure) runCode.current = { sig: failure, code: snapshot.code };
+  if (runCode.current.code === null && snapshot.code !== null) runCode.current.code = snapshot.code;
 
   // Each challenge has its own conversation: restore it from local storage.
   useEffect(() => {
@@ -134,61 +142,65 @@ export function Coach({
   const hasChallenge = !!snapshot.challenge;
   const result = snapshot.testResult;
   const failing = !!result && result.passed < result.total;
+  const stale = failing && isStale(runCode.current.code, snapshot.code);
   const atMaxLevel = !!thread && thread.level >= MAX_LEVEL;
-
+  const nextHint = nextFor(thread, 'start');
+  const nextDebug = nextFor(thread, 'debug', failure);
+  const lastCoach = entries.reduce((last, e, i) => (e.kind === 'coach' ? i : last), -1);
 
   return (
     <section className="coach">
       <div className="actions">
         <button
           type="button"
-          className="primary"
-          disabled={loading || locked || !hasChallenge}
-          onClick={() => start({ endpoint: '/coach', mode: 'start', level: 1 })}
+          className={failing ? '' : 'primary'}
+          disabled={loading || locked || !hasChallenge || !nextHint}
+          title={nextHint ? undefined : "You've had every hint for this one"}
+          onClick={() => nextHint && start(nextHint)}
         >
-          Get a hint
+          {thread?.mode === 'start' && nextHint ? `Next hint · ${nextHint.level}/${MAX_LEVEL}` : 'Get a hint'}
         </button>
         <button
           type="button"
-          className={failing ? 'primary danger' : ''}
-          disabled={loading || locked || !hasChallenge || !result}
-          title={result ? undefined : 'Run the tests on Dojo to unlock this'}
-          onClick={() => start({ endpoint: '/diagnose', mode: 'debug', level: 1 })}
+          className={failing && !stale ? 'primary' : ''}
+          disabled={loading || locked || !hasChallenge || !failing || stale || !nextDebug}
+          title={
+            !result
+              ? 'Run the tests on Dojo first'
+              : !failing
+                ? 'All tests pass'
+                : stale
+                  ? 'You changed your code. Run the tests again first'
+                  : nextDebug
+                    ? undefined
+                    : "You've had every hint for this failure"
+          }
+          onClick={() => nextDebug && start(nextDebug)}
         >
-          Why did it fail?
+          {thread?.mode === 'debug' && thread.failure === failure && nextDebug
+            ? `Dig deeper · ${nextDebug.level}/${MAX_LEVEL}`
+            : 'Why did it fail?'}
         </button>
       </div>
 
-      <div className="teach">
-        <button
-          type="button"
-          className="ghost"
-          disabled={locked || !hasChallenge}
-          onClick={() => void copyPrompt()}
-          title="Copies a tutoring prompt for ChatGPT, Gemini or any AI. It's a better way to use AI, not a lock: if you ask it for the answer, it may give in."
-        >
-          <span aria-hidden="true">⧉</span> {copied ? 'Copied' : 'Copy prompt for my AI'}
-        </button>
-        {manualPrompt && (
-          <>
-            <p className="muted small">Couldn't copy automatically: select and copy this text.</p>
-            <textarea className="manual-prompt" readOnly value={manualPrompt} rows={6} onFocus={(e) => e.currentTarget.select()} />
-          </>
-        )}
-      </div>
+      {stale && !locked && (
+        <p className="notice">You've edited your code since this run. Run the tests on Dojo to check it.</p>
+      )}
 
       {locked && (
         <p className="locked">Cold re-solve: try it on your own first. Run the tests when you're ready.</p>
       )}
 
       {entries.length === 0 && !loading && !error && !locked && (
-        <p className="empty">Ask for a hint. I'll guide you, never write the code.</p>
+        <p className="empty">
+          {failing ? 'Tests failing? Ask why. I point you to the next step, never the code.' : 'Stuck? Ask for a hint. I point you to the next step, never the code.'}
+        </p>
       )}
 
       <div className="thread">
         {entries.map((entry, i) =>
           entry.kind === 'coach' ? (
-            <ReplyCard key={i} reply={entry.reply} level={entry.level} mode={entry.mode} />
+            <ReplyCard key={i} reply={entry.reply} mode={entry.mode} latest={i === lastCoach} />
           ) : (
             <p key={i} className="bubble">
               {entry.text}
@@ -206,9 +218,7 @@ export function Coach({
 
       {thread && entries.length > 0 && !locked && (
         <div className="followup">
-          {atMaxLevel && (
-            <p className="try-yourself">That's all the help I'll give on this one. Try it yourself now, you've got this.</p>
-          )}
+          {atMaxLevel && <p className="try-yourself">That's all the help I'll give on this one. Your move.</p>}
           <form
             className="reply-form"
             onSubmit={(e) => {
@@ -225,59 +235,71 @@ export function Coach({
                   if (draft.trim() && !loading) void ask(thread, draft);
                 }
               }}
-              placeholder="Answer the question or say what you're thinking…"
+              placeholder="Answer, or say what you're thinking…"
               rows={2}
               maxLength={2000}
               disabled={loading}
             />
-            <div className="reply-actions">
-              {!atMaxLevel && (
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => void ask({ ...thread, level: thread.level + 1 })}
-                >
-                  Next hint
-                </button>
-              )}
-              <button type="submit" className="primary" disabled={loading || !draft.trim()}>
-                Send
-              </button>
-            </div>
+            <button type="submit" className="primary send" disabled={loading || !draft.trim()} aria-label="Send">
+              Send
+            </button>
           </form>
         </div>
       )}
+
+      <div className="teach">
+        <button
+          type="button"
+          className="ghost"
+          disabled={locked || !hasChallenge}
+          onClick={() => void copyPrompt()}
+          title="Copies a tutoring prompt for ChatGPT, Gemini or any AI. It's a better way to use AI, not a lock: if you ask it for the answer, it may give in."
+        >
+          {copied ? 'Copied' : 'Prefer your own AI? Copy a tutor prompt'}
+        </button>
+        {manualPrompt && (
+          <>
+            <p className="muted small">Couldn't copy automatically: select and copy this text.</p>
+            <textarea className="manual-prompt" readOnly value={manualPrompt} rows={6} onFocus={(e) => e.currentTarget.select()} />
+          </>
+        )}
+      </div>
     </section>
   );
 }
 
-function LevelDots({ level }: { level: number }) {
-  return (
-    <span className="dots" aria-label={`Hint level ${level} of ${MAX_LEVEL}`} title={`Level ${level} of ${MAX_LEVEL}`}>
-      {Array.from({ length: MAX_LEVEL }, (_, i) => (
-        <span key={i} className={i < level ? 'dot on' : 'dot'} />
-      ))}
-    </span>
-  );
-}
-
-function ReplyCard({ reply, level, mode }: { reply: CoachResponse; level: number; mode: Mode }) {
+// The newest coach reply is the "next step"; older ones fold to one line (click to reopen).
+function ReplyCard({ reply, mode, latest }: { reply: CoachResponse; mode: Mode; latest: boolean }) {
+  const [open, setOpen] = useState(false);
   const label = CATEGORY_LABELS[reply.category] ?? reply.category;
-  const observed = reply.evidence === 'observed';
+  // Hard rule 2: a diagnosis says whether it was seen or guessed. Only a guess is worth flagging.
+  const guess = mode === 'debug' && reply.evidence === 'likely';
+  if (!latest && !open) {
+    return (
+      <button type="button" className="past" onClick={() => setOpen(true)} title="Show this hint again">
+        <span className="past-label">{label}</span>
+        <span className="past-text">{reply.question || reply.message}</span>
+      </button>
+    );
+  }
   return (
-    <div className={`card ${mode === 'debug' ? 'card-debug' : 'card-hint'}`}>
-      <div className="card-head">
-        <span className="category">{label}</span>
-        <span
-          className={observed ? 'evidence observed' : 'evidence likely'}
-          title={observed ? 'Seen directly on the page' : 'An educated guess from your code'}
-        >
-          {observed ? 'Observed' : 'Likely'}
-        </span>
-        <LevelDots level={level} />
-      </div>
+    <div className={latest ? 'card' : 'card card-past'}>
+      <p className="card-label">
+        {label}
+        {guess && (
+          <span className="guess" title="Not visible in Dojo's output: an educated guess from your code">
+            {' '}
+            · best guess
+          </span>
+        )}
+      </p>
       <p className="prewrap">{reply.message}</p>
-      {reply.question && <p className="question">{reply.question}</p>}
+      {reply.question && (
+        <div className="next-step">
+          <span className="next-step-label">Next step</span>
+          <p>{reply.question}</p>
+        </div>
+      )}
     </div>
   );
 }

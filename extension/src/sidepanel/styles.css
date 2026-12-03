@@ -1,35 +1,20 @@
 :root {
-  color-scheme: light dark;
+  /* Light only, to sit next to Dojo's white editor instead of a dark slab beside it. */
+  color-scheme: light;
   --bg: #ffffff;
-  --fg: #1d1d1f;
-  --muted: #6b6b70;
-  --border: #e3e3e6;
-  --code-bg: #f5f5f7;
+  --fg: #1f1d2b;
+  --muted: #6e6b7b;
+  --border: #e7e5ee;
+  --code-bg: #f6f5fa;
   --pass: #1a7f37;
-  --fail: #b42318;
-  --warn: #b7791f;
-  --accent: #2f5fd0;
+  --fail: #c62f2e;
+  --warn: #a8660b;
+  --accent: #6a55c8; /* Dojo's "Run Tests" purple */
+  --accent-soft: #f1eefc;
   --accent-fg: #ffffff;
-  --hint-edge: #4f7be8;
-  --debug-edge: #d9534f;
+  --hint-edge: #6a55c8;
+  --debug-edge: #c62f2e;
   font: 14px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1c1c1e;
-    --fg: #f2f2f4;
-    --muted: #9a9aa0;
-    --border: #38383c;
-    --code-bg: #2a2a2d;
-    --pass: #4ac26b;
-    --fail: #ff6b5e;
-    --warn: #e0a84a;
-    --accent: #5b8cff;
-    --accent-fg: #0d1117;
-    --hint-edge: #6f95ff;
-    --debug-edge: #ff6b5e;
-  }
 }
 
 body {
@@ -544,4 +529,113 @@ button:disabled {
   border-radius: 6px;
   background: var(--code-bg);
   color: var(--fg);
+}
+
+/* ---- Next-step design (feat/next-step-ux) ---- */
+.coach .actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  padding: 4px 0 8px;
+  margin: 0 0 4px;
+}
+
+.card {
+  margin: 10px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(31, 29, 43, 0.04);
+}
+
+.card-past {
+  opacity: 0.75;
+}
+
+.card-label {
+  margin: 0 0 6px !important;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.guess {
+  font-weight: 500;
+  color: var(--warn);
+}
+
+.next-step {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.next-step-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 2px;
+}
+
+.next-step p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.past {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 0;
+  margin: 4px 0;
+  padding: 6px 10px;
+  text-align: left;
+  border-color: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.past:hover:not(:disabled) {
+  border-color: var(--border);
+}
+
+.past-label {
+  flex: none;
+  font-weight: 600;
+}
+
+.past-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notice {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #7a4a00;
+  font-size: 13px;
+}
+
+.reply-form {
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+.reply-form textarea {
+  flex: 1;
+}
+
+.teach {
+  margin-top: 16px;
+  align-items: center;
 }

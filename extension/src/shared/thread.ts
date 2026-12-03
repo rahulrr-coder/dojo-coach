@@ -9,6 +9,7 @@ export interface Thread {
   endpoint: Endpoint;
   mode: Mode;
   level: number;
+  failure?: string; // debug threads: the failure they are about (see nextStep.failureSignature)
 }
 
 // One entry in the conversation shown to the student.

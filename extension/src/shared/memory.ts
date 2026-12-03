@@ -3,6 +3,7 @@
 // browser, inside the coaching request. Keep it small: capped lists.
 
 import type { DojoSnapshot } from './messages';
+import type { Phase } from './ladder';
 import type { Stage } from './umpire';
 
 export type HintMode = 'start' | 'debug';
@@ -22,6 +23,7 @@ export interface HintRecord {
   level: number;
   category: string;
   stage?: Stage; // UMPIRE step (absent in hints saved before UMPIRE existed)
+  phase?: Phase; // thinking-ladder phase (v3, start mode); absent in older hints
   message: string;
 }
 
@@ -132,7 +134,10 @@ export function buildHistorySummary(m: ChallengeMemory | null): string {
       const kind = h.stage
         ? h.mode === 'debug' ? `${h.stage} (${h.category})` : h.stage
         : h.mode === 'start' ? 'approach' : `debug ${h.category}`;
-      return `L${h.level} ${kind}: "${clip(h.message, 80)}"`;
+      // v3 start-mode hints say which ladder phase they were in ("brute_force L2 match: ..."), so a
+      // hint in one phase doesn't get repeated in another.
+      const phase = h.phase && h.mode === 'start' ? `${h.phase} ` : '';
+      return `${phase}L${h.level} ${kind}: "${clip(h.message, 80)}"`;
     });
     return [trail ? `${trail}.` : '', given.length ? `Hints already given: ${given.join('; ')}.` : '', reply]
       .filter(Boolean)

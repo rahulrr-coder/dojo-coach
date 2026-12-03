@@ -214,7 +214,7 @@ export function App() {
       )}
       {ready && win && memory && snapshot.testResult && (
         <>
-          <WinCard result={snapshot.testResult} memory={memory} resolveNote={resolveNote} />
+          <WinCard result={snapshot.testResult} memory={memory} resolveNote={resolveNote} challengeKey={snapshot.challengeKey} />
           <TeachFooter snapshot={snapshot} memory={memory} locked={resolve.locked} resetKey={snapshot.challengeKey} />
         </>
       )}

@@ -4,6 +4,8 @@ import type { TestResult } from '../shared/messages';
 import { skillFor } from '../shared/skill';
 import { formatDuration } from '../shared/solved';
 import { prefersReducedMotion } from './useTypewriter';
+import { doneOf, thinkingPath } from '../shared/ladder';
+import { loadThread } from '../shared/thread';
 
 const BURST = 18; // sparks in the burst behind the score
 const COUNT_MS = 700;
@@ -31,11 +33,22 @@ export function WinCard({
   result,
   memory,
   resolveNote,
+  challengeKey = '',
 }: {
   result: TestResult;
   memory: ChallengeMemory;
   resolveNote: string;
+  challengeKey?: string; // to read the thinking ladder this student climbed (saved with the thread)
 }) {
+  const [path, setPath] = useState('');
+  useEffect(() => {
+    if (!challengeKey) return;
+    let live = true;
+    void loadThread(challengeKey).then((saved) => live && setPath(thinkingPath(doneOf(saved.thread))));
+    return () => {
+      live = false;
+    };
+  }, [challengeKey]);
   const hints = memory.hints.length;
   const score = useCountUp(result.passed);
   const took = memory.solvedAt ? formatDuration(memory.solvedAt - memory.firstSeen) : '';
@@ -69,6 +82,7 @@ export function WinCard({
           <span>code from coach</span>
         </div>
       </div>
+      {path && <p className="win-path">Thinking path: {path}</p>}
       <p className="win-skill-label">YOU GOT BETTER AT</p>
       <p className="win-skill">{skillFor(memory)}</p>
       {resolveNote && <p className="win-note">{resolveNote}</p>}

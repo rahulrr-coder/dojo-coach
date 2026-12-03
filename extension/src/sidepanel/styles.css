@@ -1382,3 +1382,131 @@ html[data-mode='overlay'] .header {
   color: var(--red-text);
   font-weight: 600;
 }
+
+/* ==== v3 S2: thinking ladder (start mode) ==== */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ladder-wrap {
+  margin: 0 0 12px;
+}
+.ladder {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rung {
+  min-width: 0;
+}
+.rung-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+.rung-label {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 10px/1.2 var(--font-mono);
+  letter-spacing: 0.02em;
+  color: var(--faint);
+}
+.rung.done .rung-bar {
+  background: var(--gold);
+}
+.rung.done .rung-label {
+  color: var(--muted);
+}
+.rung-check {
+  margin-right: 2px;
+  color: var(--gold);
+}
+.rung.current .rung-bar {
+  background: var(--gold);
+  box-shadow: 0 0 0 0 var(--gold-line);
+  animation: rung-pulse 2.2s ease-in-out infinite;
+}
+.rung.current .rung-label {
+  color: var(--gold);
+  font-weight: 700;
+}
+.rung.pop .rung-bar {
+  animation: rung-pop 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes rung-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--gold-line);
+  }
+  50% {
+    box-shadow: 0 0 8px 1px var(--gold-line);
+  }
+}
+@keyframes rung-pop {
+  0% {
+    transform: scaleY(1) scaleX(0.6);
+  }
+  55% {
+    transform: scaleY(2.4) scaleX(1.04);
+  }
+  100% {
+    transform: none;
+  }
+}
+.depth {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+.depth-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+.depth-dot.on {
+  background: var(--gold);
+}
+.toast {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-chip);
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
+  color: var(--gold);
+  font: 500 13px/1.45 var(--font-body);
+  animation: toast-in 200ms ease-out both;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.card-depth {
+  font: 500 11px/1 var(--font-mono);
+  color: var(--faint);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rung.current .rung-bar,
+  .rung.pop .rung-bar,
+  .toast {
+    animation: none;
+  }
+}
+.win-path {
+  margin: 14px 0 0;
+  font: 500 12px/1.5 var(--font-mono);
+  color: var(--gold);
+}

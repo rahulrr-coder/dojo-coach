@@ -1,6 +1,20 @@
 import { isFailing } from '../shared/skill';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { failureSignature, isStale, nextFor } from '../shared/nextStep';
+import {
+  advance,
+  ALREADY_TOAST,
+  doneOf,
+  LAST_HINT_NOTE,
+  PHASE_BUTTONS,
+  PHASE_LABELS,
+  PHASE_PLACEHOLDERS,
+  PHASE_TOASTS,
+  phaseOf,
+  shouldAdvance,
+  type Phase,
+} from '../shared/ladder';
+import { Ladder } from './Ladder';
 import type { DojoSnapshot } from '../shared/messages';
 import {
   buildRequest,
@@ -10,6 +24,7 @@ import {
   type Category,
   type CoachResponse,
   type Mode,
+  type SkillLevel,
 } from './api';
 import { prefetch, prefetchKey, takePrefetched } from '../shared/prefetch';
 import { thinkingSteps } from '../shared/thinking';
@@ -21,6 +36,7 @@ import { loadThread, saveThread, toSaved, type Entry, type Thread } from '../sha
 import { buildHistorySummary, recordHint, recordReply, refOf, type ChallengeMemory } from '../shared/memory';
 
 const MIN_CACHED_THINK_MS = 600; // a cached answer still shows a short thinking log
+const TOAST_MS = 2500; // how long the phase-complete line stays
 
 const CATEGORY_LABELS: Record<Category, string> = {
   approach: 'Hint',
@@ -40,6 +56,7 @@ export function Coach({
   onBusy,
   onYourTurn,
   prefetchOk = true,
+  skillLevel,
 }: {
   snapshot: DojoSnapshot;
   memory: ChallengeMemory | null;
@@ -47,7 +64,9 @@ export function Coach({
   onBusy?: (busy: boolean) => void;
   onYourTurn?: () => void;
   prefetchOk?: boolean; // false while the overlay is closed: no background requests then
+  skillLevel?: SkillLevel; // v3: picked on first open; intermediate until S3 wires the picker
 }) {
+  const skill: SkillLevel = skillLevel ?? 'intermediate';
   const [thread, setThread] = useState<Thread | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState('');
@@ -57,6 +76,10 @@ export function Coach({
   const [thinking, setThinking] = useState<{ id: number; steps: string[]; done: boolean; seconds: number } | null>(null);
   // Only the newest reply types itself out; restored threads render instantly.
   const [typingReply, setTypingReply] = useState<CoachResponse | null>(null);
+  // Ladder: a one-line toast when a phase is completed, and the phase that just popped.
+  const [toast, setToast] = useState('');
+  const [popped, setPopped] = useState<Phase | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
   const endRef = useRef<HTMLDivElement>(null);
   // The challenge whose saved conversation is loaded; nothing is saved until then,
   // so an empty state never overwrites a stored conversation.
@@ -78,6 +101,8 @@ export function Coach({
     setError('');
     setThinking(null);
     setTypingReply(null);
+    setToast('');
+    setPopped(null);
     setLoadedFor('');
     if (!challengeId) return;
     let live = true;
@@ -124,7 +149,11 @@ export function Coach({
       // V8: a level-1 diagnosis for this failure may already be on its way or done.
       const cached =
         !studentReply && next.mode === 'debug' && next.level === 1 ? takePrefetched(prefetchKey(challengeId, failure)) : undefined;
-      const live = () => callCoach(next.endpoint, buildRequest(snapshot, next.mode, next.level, studentReply, summary));
+      const live = () =>
+        callCoach(
+          next.endpoint,
+          buildRequest(snapshot, next.mode, next.level, studentReply, summary, { phase: phaseOf(next), skillLevel: skill }),
+        );
       const res = cached
         ? await Promise.all([cached.catch(live), new Promise((r) => window.setTimeout(r, MIN_CACHED_THINK_MS))]).then(([r]) => r)
         : await live();
@@ -135,14 +164,21 @@ export function Coach({
           level: next.level,
           category: res.category,
           stage: res.stage,
+          phase: next.mode === 'start' ? phaseOf(next) : undefined,
           message: res.message,
         });
         if (studentReply.trim()) void recordReply(ref, studentReply.trim());
       }
-      setThread(next);
+      // Only a reply that comes back with phase_done opens the next phase; nothing else moves the ladder.
+      const moves = shouldAdvance(next, res);
+      setThread(moves ? advance(next) : next);
+      if (moves) celebrate(phaseOf(next), !studentReply.trim());
       setThinking((t) => (t ? { ...t, done: true, seconds: (Date.now() - startedAt) / 1000 } : t));
       setTypingReply(res);
-      setEntries((e) => [...e, { kind: 'coach', reply: res, level: next.level, mode: next.mode }]);
+      setEntries((e) => [
+        ...e,
+        { kind: 'coach', reply: res, level: next.level, mode: next.mode, ...(next.mode === 'start' ? { phase: phaseOf(next) } : {}) },
+      ]);
     } catch (err) {
       setThinking(null);
       if (studentReply) {
@@ -155,6 +191,19 @@ export function Coach({
       setLoading(false);
     }
   }
+
+  // A phase was completed: pop its segment and show fixed copy (not the model's) for a moment.
+  // With no student reply the code itself already showed the phase, so say that instead.
+  function celebrate(done: Phase, noReply: boolean) {
+    setPopped(done);
+    setToast(noReply ? ALREADY_TOAST : done === 'build' ? '' : PHASE_TOASTS[done]);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => {
+      setToast('');
+      setPopped(null);
+    }, TOAST_MS);
+  }
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   // A new request continues the same conversation, so earlier hints stay visible.
   function start(next: Thread) {
@@ -205,7 +254,7 @@ export function Coach({
   useEffect(() => {
     if (!freshFailure || locked || tryFirst || !prefetchOk || !hasChallenge || inDebug || !challengeId) return;
     prefetch(prefetchKey(challengeId, failure), () =>
-      callCoach('/diagnose', buildRequest(snapshot, 'debug', 1, '', buildHistorySummary(memory))),
+      callCoach('/diagnose', buildRequest(snapshot, 'debug', 1, '', buildHistorySummary(memory), { phase: phaseOf(thread), skillLevel: skill })),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [challengeId, failure, freshFailure, locked, tryFirst, prefetchOk, hasChallenge, inDebug]);
@@ -219,6 +268,7 @@ export function Coach({
         reply={entry.reply}
         mode={entry.mode}
         level={entry.level}
+        phase={entry.phase}
         typing={entry.reply === typingReply}
         footer={
           live && thread && i === recent.length - 1 && entry.mode === thread.mode ? (
@@ -231,7 +281,7 @@ export function Coach({
                   Still stuck? Bigger hint
                 </button>
               ) : (
-                <span className="last-hint">That was the last hint. Your move.</span>
+                <span className="last-hint">{thread.mode === 'start' ? LAST_HINT_NOTE : 'That was the last hint. Your move.'}</span>
               )}
             </>
           ) : null
@@ -265,8 +315,13 @@ export function Coach({
     );
   }
 
+  // The ladder shows in start mode, i.e. whenever the live conversation isn't a failure diagnosis.
+  const showLadder = hasChallenge && !locked && !inDebug;
   return (
     <section className="coach">
+      {showLadder && (
+        <Ladder phase={phaseOf(thread)} done={doneOf(thread)} level={thread?.mode === 'start' ? thread.level : 0} popped={popped} toast={toast} />
+      )}
       {entries.length === 0 && !loading && !locked && (
         <div className="intro">
           {intro.label && <p className="intro-label">{intro.label}</p>}
@@ -284,7 +339,7 @@ export function Coach({
         <div className="actions">
           {primary && (
             <button type="button" className="primary" disabled={loading} onClick={() => start(primary)}>
-              {primary.mode === 'debug' ? 'Why did it fail?' : 'Get a hint'}
+              {primary.mode === 'debug' ? 'Why did it fail?' : PHASE_BUTTONS[phaseOf(thread)]}
             </button>
           )}
           {secondary && (
@@ -305,7 +360,7 @@ export function Coach({
           </summary>
           {earlier.map((entry, i) =>
             entry.kind === 'coach' ? (
-              <ReplyCard key={i} reply={entry.reply} mode={entry.mode} level={entry.level} past />
+              <ReplyCard key={i} reply={entry.reply} mode={entry.mode} level={entry.level} phase={entry.phase} past />
             ) : (
               <p key={i} className="bubble">{entry.text}</p>
             ),
@@ -336,7 +391,7 @@ export function Coach({
                 if (draft.trim() && !loading) void ask(thread, draft);
               }
             }}
-            placeholder="Think out loud: what do you see?"
+            placeholder={thread.mode === 'start' ? PHASE_PLACEHOLDERS[phaseOf(thread)] : 'Think out loud: what do you see?'}
             rows={2}
             maxLength={2000}
             disabled={loading}
@@ -379,6 +434,7 @@ function ReplyCard({
   reply,
   mode,
   level,
+  phase,
   past = false,
   typing = false,
   footer = null,
@@ -386,11 +442,13 @@ function ReplyCard({
   reply: CoachResponse;
   mode: Mode;
   level: number;
+  phase?: Phase;
   past?: boolean;
   typing?: boolean;
   footer?: ReactNode;
 }) {
-  const label = mode === 'debug' ? CATEGORY_LABELS[reply.category] ?? reply.category : 'Hint';
+  // Start-mode cards name their ladder phase; the 5-step ladder replaces the three level dots there.
+  const label = mode === 'debug' ? CATEGORY_LABELS[reply.category] ?? reply.category : phase ? PHASE_LABELS[phase] : 'Hint';
   // Hard rule 2: a diagnosis says whether it was seen or guessed. Only a guess is worth flagging.
   const guess = mode === 'debug' && reply.evidence === 'likely';
   const [shown, done, finish] = useTypewriter(reply.message, typing);
@@ -405,11 +463,15 @@ function ReplyCard({
             </span>
           )}
         </span>
-        <span className="steps" title={`Hint ${level} of ${MAX_LEVEL}`} aria-label={`Hint ${level} of ${MAX_LEVEL}`}>
-          {Array.from({ length: MAX_LEVEL }, (_, i) => (
-            <span key={i} className={i < level ? 'step on' : 'step'} />
-          ))}
-        </span>
+        {mode === 'debug' ? (
+          <span className="steps" title={`Hint ${level} of ${MAX_LEVEL}`} aria-label={`Hint ${level} of ${MAX_LEVEL}`}>
+            {Array.from({ length: MAX_LEVEL }, (_, i) => (
+              <span key={i} className={i < level ? 'step on' : 'step'} />
+            ))}
+          </span>
+        ) : (
+          <span className="card-depth">Hint {level}</span>
+        )}
       </div>
       <p className="prewrap">{shown}</p>
       {done && reply.question && (

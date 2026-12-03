@@ -15,6 +15,7 @@ import {
   type Phase,
 } from '../shared/ladder';
 import { Ladder } from './Ladder';
+import { SKILL_LABELS } from '../shared/profile';
 import type { DojoSnapshot } from '../shared/messages';
 import {
   buildRequest,
@@ -57,6 +58,7 @@ export function Coach({
   onYourTurn,
   prefetchOk = true,
   skillLevel,
+  onOpenProfile,
 }: {
   snapshot: DojoSnapshot;
   memory: ChallengeMemory | null;
@@ -64,7 +66,8 @@ export function Coach({
   onBusy?: (busy: boolean) => void;
   onYourTurn?: () => void;
   prefetchOk?: boolean; // false while the overlay is closed: no background requests then
-  skillLevel?: SkillLevel; // v3: picked on first open; intermediate until S3 wires the picker
+  skillLevel?: SkillLevel; // v3: picked on first open (profile)
+  onOpenProfile?: () => void;
 }) {
   const skill: SkillLevel = skillLevel ?? 'intermediate';
   const [thread, setThread] = useState<Thread | null>(null);
@@ -320,7 +323,15 @@ export function Coach({
   return (
     <section className="coach">
       {showLadder && (
-        <Ladder phase={phaseOf(thread)} done={doneOf(thread)} level={thread?.mode === 'start' ? thread.level : 0} popped={popped} toast={toast} />
+        <Ladder
+          phase={phaseOf(thread)}
+          done={doneOf(thread)}
+          level={thread?.mode === 'start' ? thread.level : 0}
+          popped={popped}
+          toast={toast}
+          skill={SKILL_LABELS[skill]}
+          onSkill={onOpenProfile}
+        />
       )}
       {entries.length === 0 && !loading && !locked && (
         <div className="intro">

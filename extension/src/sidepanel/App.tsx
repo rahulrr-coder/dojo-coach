@@ -14,7 +14,12 @@ import { LANGUAGE_LABELS } from '../shared/language';
 import { isOverlay, sendLayout } from '../shared/layout';
 import { HOST_SOURCE, type HostViewMessage, type WhoAmIMessage } from '../shared/messages';
 import { TeachFooter } from './TeachFooter';
-import { saveSolved } from '../shared/solved';
+import { loadSolvedRecords, saveSolved } from '../shared/solved';
+import { syncProfile, syncSolved } from '../shared/auth';
+import { initialOf, SKILL_LABELS, type Profile as ProfileData } from '../shared/profile';
+import { useProfile, useSession } from './useProfile';
+import { SkillPicker } from './SkillPicker';
+import { Profile } from './Profile';
 import { StartOver } from './StartOver';
 import './styles.css';
 
@@ -31,6 +36,9 @@ export function App() {
   const [view, setViewState] = useState<'full' | 'pill'>('full');
   const [wide, setWide] = useState(false); // overlay: the student expanded the panel
   const [fresh, setFresh] = useState(0); // bumped by "Start over": remounts the coach empty
+  const [screen, setScreen] = useState<'coach' | 'profile'>('coach');
+  const [profile, updateProfile] = useProfile();
+  const session = useSession();
   const sig = snapshot ? failureSignature(snapshot) : '';
   const pillSig = useRef('');
   const mainRef = useRef<HTMLElement | null>(null);
@@ -88,6 +96,15 @@ export function App() {
     if (memory?.solvedAt) void saveSolved(memory);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memory?.id, memory?.solvedAt]);
+
+  // Signed in: keep the cloud copy in step. Only the profile and the reduced solve records go through
+  // auth.ts (a no-op stub tonight), never code, hints or replies (hard rule 3).
+  useEffect(() => {
+    if (session && profile) void syncProfile(profile);
+  }, [session?.userId, profile?.skillLevel, profile?.displayName, profile?.email]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (session) void loadSolvedRecords().then(syncSolved);
+  }, [session?.userId, memory?.solvedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // While the student fixes their code, a new test run brings the panel back by itself.
   useEffect(() => {
@@ -181,11 +198,19 @@ export function App() {
       )}
       <div className={busy ? 'hairline busy' : 'hairline'} aria-hidden="true" />
       <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null}
+        profile={profile}
+        onProfile={() => setScreen((s) => (s === 'profile' ? 'coach' : 'profile'))}
         onMinimise={() => setView('pill')}
         wide={wide}
         onToggleWide={() => setWide((w) => !w)}
         onClose={close}
       />
+      {profile && !profile.skillLevel && <SkillPicker onPick={(skillLevel) => void updateProfile({ skillLevel })} />}
+      {profile && profile.skillLevel && screen === 'profile' && (
+        <Profile profile={profile} session={session} onSkill={(skillLevel) => void updateProfile({ skillLevel })} onBack={() => setScreen('coach')} />
+      )}
+      {profile && profile.skillLevel && screen === 'coach' && (
+        <>
       {status === 'loading' && <p className="muted">Connecting to the Dojo tab…</p>}
       {status === 'not-connected' && (
         <p className="muted">
@@ -210,6 +235,8 @@ export function App() {
           onBusy={setBusy}
           prefetchOk={!overlayClosed}
           onYourTurn={() => setView('pill')}
+          skillLevel={profile?.skillLevel ?? undefined}
+          onOpenProfile={() => setScreen('profile')}
         />
       )}
       {ready && win && memory && snapshot.testResult && (
@@ -221,6 +248,8 @@ export function App() {
       {ready && snapshot.challengeKey && (
         <StartOver key={snapshot.challengeKey} id={snapshot.challengeKey} onDone={() => setFresh((n) => n + 1)} />
       )}
+        </>
+      )}
     </main>
   );
 }
@@ -228,6 +257,8 @@ export function App() {
 function Header({
   snapshot,
   memory,
+  profile,
+  onProfile,
   onMinimise,
   onClose,
   wide,
@@ -235,6 +266,8 @@ function Header({
 }: {
   snapshot: DojoSnapshot | null;
   memory: ChallengeMemory | null;
+  profile: ProfileData | null;
+  onProfile: () => void;
   onMinimise: () => void;
   onClose: () => void;
   wide: boolean;
@@ -252,6 +285,22 @@ function Header({
         </h1>
         <div className="header-status">
           {snapshot && <TestChip snapshot={snapshot} />}
+          <button
+            type="button"
+            className="win-btn profile-btn"
+            aria-label="Profile"
+            title={profile?.skillLevel ? `Profile · ${SKILL_LABELS[profile.skillLevel]}` : 'Profile'}
+            onClick={onProfile}
+          >
+            {profile && initialOf(profile) ? (
+              <span aria-hidden="true">{initialOf(profile)}</span>
+            ) : (
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <circle cx="8" cy="5.5" r="2.6" />
+                <path d="M2.8 14c.6-2.6 2.6-4 5.2-4s4.6 1.4 5.2 4" />
+              </svg>
+            )}
+          </button>
           {isOverlay() && (
             <>
               <button

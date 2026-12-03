@@ -10,6 +10,9 @@ import {
   type CoachResponse,
   type Mode,
 } from './api';
+import { thinkingSteps } from '../shared/thinking';
+import { ThinkingLog } from './ThinkingLog';
+import { useTypewriter } from './useTypewriter';
 import { introCopy } from '../shared/introCopy';
 import { buildTeachPrompt } from '../shared/teachPrompt';
 import { loadThread, saveThread, toSaved, type Entry, type Thread } from '../shared/thread';
@@ -46,6 +49,10 @@ export function Coach({
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [manualPrompt, setManualPrompt] = useState('');
+  // The facts shown while waiting, and how long the wait took (set when the reply lands).
+  const [thinking, setThinking] = useState<{ steps: string[]; done: boolean; seconds: number } | null>(null);
+  // Only the newest reply types itself out; restored threads render instantly.
+  const [typingReply, setTypingReply] = useState<CoachResponse | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   // The challenge whose saved conversation is loaded; nothing is saved until then,
   // so an empty state never overwrites a stored conversation.
@@ -67,6 +74,8 @@ export function Coach({
     setError('');
     setCopied(false);
     setManualPrompt('');
+    setThinking(null);
+    setTypingReply(null);
     setLoadedFor('');
     if (!challengeId) return;
     let live = true;
@@ -99,6 +108,8 @@ export function Coach({
   async function ask(next: Thread, studentReply = '') {
     setLoading(true);
     setError('');
+    const startedAt = Date.now();
+    setThinking({ steps: thinkingSteps(snapshot, next.mode, memory), done: false, seconds: 0 });
     if (studentReply) setEntries((e) => [...e, { kind: 'student', text: studentReply.trim() }]);
     try {
       // Uses the latest snapshot, so the coach sees the current code and test result.
@@ -120,9 +131,12 @@ export function Coach({
         if (studentReply.trim()) void recordReply(ref, studentReply.trim());
       }
       setThread(next);
+      setThinking((t) => (t ? { ...t, done: true, seconds: (Date.now() - startedAt) / 1000 } : t));
+      setTypingReply(res);
       setEntries((e) => [...e, { kind: 'coach', reply: res, level: next.level, mode: next.mode }]);
       if (studentReply) setDraft('');
     } catch (err) {
+      setThinking(null);
       setError(err instanceof CoachError ? err.message : `Unexpected error: ${String(err)}`);
     } finally {
       setLoading(false);
@@ -185,6 +199,43 @@ export function Coach({
       : null;
 
   const intro = introCopy(snapshot, freshFailure);
+  // Keys are absolute entry indexes, so a card keeps its typewriter state while the list grows.
+  const rows: ReactNode[] = recent.map((entry, i) => {
+    const key = `e${cut + i}`;
+    return entry.kind === 'coach' ? (
+      <ReplyCard
+        key={key}
+        reply={entry.reply}
+        mode={entry.mode}
+        level={entry.level}
+        typing={entry.reply === typingReply}
+        footer={
+          live && thread && i === recent.length - 1 && entry.mode === thread.mode ? (
+            <>
+              <button type="button" className="primary fix-it" onClick={() => onYourTurn?.()}>
+                I'll fix it myself
+              </button>
+              {deeper ? (
+                <button type="button" className="deeper" disabled={loading} onClick={() => void ask(deeper)}>
+                  Still stuck? Bigger hint
+                </button>
+              ) : (
+                <span className="last-hint">That was the last hint. Your move.</span>
+              )}
+            </>
+          ) : null
+        }
+      />
+    ) : (
+      <p key={key} className="bubble">{entry.text}</p>
+    );
+  });
+  if (thinking) {
+    // While waiting the log sits last; once the reply lands it stays just above that reply.
+    const at = thinking.done ? rows.length - 1 : rows.length;
+    rows.splice(Math.max(at, 0), 0, <ThinkingLog key="think" steps={thinking.steps} done={thinking.done} seconds={thinking.seconds} />);
+  }
+
 
   return (
     <section className="coach">
@@ -235,39 +286,7 @@ export function Coach({
       )}
 
       <div className="thread">
-        {recent.map((entry, i) =>
-          entry.kind === 'coach' ? (
-            <ReplyCard
-              key={i}
-              reply={entry.reply}
-              mode={entry.mode}
-              level={entry.level}
-              footer={
-                live && thread && i === recent.length - 1 && entry.mode === thread.mode ? (
-                  <>
-                    <button type="button" className="primary fix-it" onClick={() => onYourTurn?.()}>
-                      I'll fix it myself
-                    </button>
-                    {deeper ? (
-                      <button type="button" className="deeper" disabled={loading} onClick={() => void ask(deeper)}>
-                        Still stuck? Bigger hint
-                      </button>
-                    ) : (
-                      <span className="last-hint">That was the last hint. Your move.</span>
-                    )}
-                  </>
-                ) : null
-              }
-            />
-          ) : (
-            <p key={i} className="bubble">{entry.text}</p>
-          ),
-        )}
-        {loading && (
-          <p className="loading">
-            <span className="spinner" aria-hidden="true" /> Thinking…
-          </p>
-        )}
+        {rows}
         {error && <p className="error">{error}</p>}
         <div ref={endRef} />
       </div>
@@ -356,19 +375,22 @@ function ReplyCard({
   mode,
   level,
   past = false,
+  typing = false,
   footer = null,
 }: {
   reply: CoachResponse;
   mode: Mode;
   level: number;
   past?: boolean;
+  typing?: boolean;
   footer?: ReactNode;
 }) {
   const label = mode === 'debug' ? CATEGORY_LABELS[reply.category] ?? reply.category : 'Hint';
   // Hard rule 2: a diagnosis says whether it was seen or guessed. Only a guess is worth flagging.
   const guess = mode === 'debug' && reply.evidence === 'likely';
+  const [shown, done, finish] = useTypewriter(reply.message, typing);
   return (
-    <div className={past ? 'card card-past' : 'card'}>
+    <div className={past ? 'card card-past' : 'card'} onClick={done ? undefined : finish}>
       <div className="card-top">
         <span className="card-label">
           {label}
@@ -384,14 +406,14 @@ function ReplyCard({
           ))}
         </span>
       </div>
-      <p className="prewrap">{reply.message}</p>
-      {reply.question && (
+      <p className="prewrap">{shown}</p>
+      {done && reply.question && (
         <div className="next-step">
           <span className="next-step-label">Your move</span>
           <p>{reply.question}</p>
         </div>
       )}
-      {footer && <div className="card-foot">{footer}</div>}
+      {done && footer && <div className="card-foot">{footer}</div>}
     </div>
   );
 }

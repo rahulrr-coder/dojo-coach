@@ -171,8 +171,8 @@ Use the sqrt problem (Python) and one non-Python problem.
 
 1. **Problem (30 s):** students get stuck, Dojo's hints are the same for everyone, and ChatGPT hands over the solution.
 2. **Open a Dojo workout** with the panel open. The header shows the challenge, language and "Not run".
-3. **Get a hint** → a level-1 nudge with no technique named. **Next hint** → level 2. Type a reply ("I'll try every number") → the coach responds to it.
-4. **Write a wrong solution** (e.g. returning half of x) → **Run Tests** (1/15) → **Why did it fail?** → "Logic · Observed", quoting the expected vs actual output.
+3. **Click the icon on the starter code** → "Give it a try first": the coach waits for the student's own attempt.
+4. **Write a wrong solution** (e.g. returning half of x) → **Run Tests** (1/15) → the "Stuck? I can help." popup → **Why did it fail?** → a logic diagnosis quoting the expected vs actual output. **Bigger hint**, then type a reply → the coach responds to it.
 5. **Try a banned shortcut** (using the power operator) → "Constraint broken".
 6. **Switch to a C++ or Java problem** and show it works there too.
 7. **Fix it and pass 15/15.** The attempt trail shows the progress.

@@ -18,9 +18,10 @@ import {
   type TestResult,
 } from '../shared/messages';
 import { BUILD_ID } from '../shared/build';
-import { initOverlay, isInsideOverlay, syncOverlay, toggleOverlay } from './overlay';
+import { initOverlay, isInsideOverlay, setCoachState, syncOverlay, toggleOverlay } from './overlay';
+import { attemptKey, fromSaved, isEdited, observe, type AttemptState } from '../shared/attempt';
 import { isWorkoutPath } from '../shared/paths';
-import { languageFromPath, LANGUAGE_LABELS, looksLikeError, normalizeLanguage } from '../shared/language';
+import { languageFromPath, LANGUAGE_LABELS, looksLikeError, normalizeLanguage, type Language } from '../shared/language';
 import type { ScanInfo } from './scan';
 import {
   extractStatement,
@@ -39,6 +40,7 @@ const HIDDEN_CASE_TEXT = 'This is a hidden test case';
 
 const DEBOUNCE_MS = 300;
 const MAX_STATEMENT_CHARS = 8000;
+const ATTEMPT_MS = 400; // must stay above DEBOUNCE_MS so snapshot sends aren't starved
 
 let code: string | null = null;
 let monacoLanguage: string | null = null;
@@ -209,8 +211,15 @@ function readTestResult(): TestResult | null {
   };
 }
 
+// Monaco's language id first, then the workout URL (/dojo/workout/java), else Python.
+function currentLanguage(): Language {
+  return normalizeLanguage(monacoLanguage) ?? languageFromPath(location.pathname) ?? 'python';
+}
+
 function buildSnapshot(): DojoSnapshot {
   const challenge = readChallenge();
+  const language = currentLanguage();
+  const attempt = challenge ? attempts.get(attemptKey(challenge.id, language)) : undefined;
   return {
     build: BUILD_ID,
     url: location.href,
@@ -218,12 +227,58 @@ function buildSnapshot(): DojoSnapshot {
     challengeKey: challenge?.id ?? '',
     challenge,
     code,
-    // Monaco's language id first, then the workout URL (/dojo/workout/java), else Python.
-    language: normalizeLanguage(monacoLanguage) ?? languageFromPath(location.pathname) ?? 'python',
+    language,
     testResult: readTestResult(),
+    attempt: { edited: isEdited(attempt, code, language), unlocked: attempt?.unlocked ?? false },
     openedHints: readOpenedHints(challenge?.id ?? ''),
     updatedAt: Date.now(),
   };
+}
+
+// ---- Try it first ----------------------------------------------------------
+// Watches for the student's own code being run. Only `starter` and `unlocked` are saved.
+const attempts = new Map<string, AttemptState>();
+const loadingAttempts = new Set<string>();
+let lastAttemptStatus = '';
+
+function loadAttempt(key: string): void {
+  if (loadingAttempts.has(key)) return;
+  loadingAttempts.add(key);
+  void chrome.storage.local.get(key).then((stored) => {
+    attempts.set(key, fromSaved(stored[key]));
+    loadingAttempts.delete(key);
+  });
+}
+
+function trackAttempt(): void {
+  if (!extensionAlive()) {
+    window.clearInterval(attemptTimer);
+    return;
+  }
+  if (!isWorkoutPage()) return;
+  const challenge = readChallenge();
+  if (!challenge) return;
+  const language = currentLanguage();
+  const key = attemptKey(challenge.id, language);
+  const before = attempts.get(key);
+  if (!before) return loadAttempt(key);
+
+  const match = document.body.textContent?.match(TEST_RESULT_RE);
+  const running = !!match && Number(match[2]) === 0;
+  const score = match && !running ? `${match[1]}/${match[2]}` : '';
+  const state = observe(before, { code, language, running, score, now: Date.now() });
+  attempts.set(key, state);
+  if (state.starter !== before.starter || state.unlocked !== before.unlocked) {
+    void chrome.storage.local.set({ [key]: { starter: state.starter, unlocked: state.unlocked } });
+  }
+
+  const failing = !!match && !running && Number(match[1]) < Number(match[2]);
+  setCoachState({ locked: !state.unlocked, failedRun: state.unlocked && failing && state.runs ? `${key}#${state.runs}` : '' });
+  const status = `${key}|${isEdited(state, code, language)}|${state.unlocked}`;
+  if (status !== lastAttemptStatus) {
+    lastAttemptStatus = status;
+    scheduleSend();
+  }
 }
 
 // ---- Sending to the side panel ---------------------------------------------
@@ -331,6 +386,7 @@ function scanInfo(): ScanInfo {
 }
 
 initOverlay(scanInfo);
+const attemptTimer = window.setInterval(trackAttempt, ATTEMPT_MS);
 
 requestCode();
 scheduleSend();

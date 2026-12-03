@@ -13,6 +13,7 @@ function snap(over: Partial<DojoSnapshot> = {}): DojoSnapshot {
     language: 'python',
     code: CODE,
     updatedAt: 0,
+    attempt: { edited: true, unlocked: true },
     openedHints: ['Think about what squaring does.'],
     challenge: {
       id: 'abc',

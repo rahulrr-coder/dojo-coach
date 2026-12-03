@@ -25,7 +25,9 @@ Mark each ✅ / ❌ with a note. "Expected" is what the student should see.
 ### Opening and the page
 | # | Scenario | Steps | Expected |
 |---|---|---|---|
-| O1 | Icon appears | Open a workout | Icon pops in at the editor's top-right within 1 s, "Stuck?" tag fades in |
+| O1 | Icon appears | Open a workout | Quiet icon at the editor's top-right within 1 s: no popup, no ring |
+| O1b | Try it first | Click the icon on starter code; run the starter; type code without running | "Give it a try first" each time; no hint buttons |
+| O1c | Unlock | Run Tests on your own code with a failing case (also re-run with the same score) | "Stuck? I can help." popup; × hides it until the next failed run; panel offers "Why did it fail?"; still unlocked after a page reload |
 | O2 | Icon follows layout | Resize the window 1280 → 1920, scroll | Icon stays on the editor corner, never covers Dojo buttons |
 | O3 | First open sweeps | Click the icon on a new challenge | Grid + band + brackets on problem, code, tests; scan log shows real values; panel grows ≤ 1.5 s after click |
 | O4 | Second open skips sweep | Close, click the icon again | Panel grows directly, no sweep |
@@ -41,7 +43,7 @@ Mark each ✅ / ❌ with a note. "Expected" is what the student should see.
 ### Coaching paths (do each in Python and Java; spot-check C++ and JavaScript)
 | # | Scenario | Steps | Expected |
 |---|---|---|---|
-| C1 | Not run yet | Open panel before running tests | "Stuck? Let's find your next step." + Get a hint |
+| C1 | Not run yet | Open panel before running your own code | "Give it a try first." with the two steps; copy-prompt disabled |
 | C2 | Compile error | Remove a semicolon / bracket, run | Label "COMPILE ERROR · LINE N"; "Why did it fail?" → plain line-and-fix answer, no punctuation quiz |
 | C3 | Runtime error | Python: `int("x")`; Java: array index out of range | Runtime category, quotes the error, no code |
 | C4 | Wrong output (visible case) | Return a wrong value, run | Thinking log shows `expected … · got …`; reply quotes expected vs actual |

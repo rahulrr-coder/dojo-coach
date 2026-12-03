@@ -189,15 +189,17 @@ export function Coach({
       : null;
 
   const intro = introCopy(snapshot, freshFailure);
+  // Support starts only after the student has run their own code (a cold re-solve lock comes first).
+  const tryFirst = !locked && hasChallenge && !snapshot.attempt?.unlocked;
   // V8: when a fresh failing run lands, fetch the level-1 diagnosis quietly (once per failure),
   // never while a cold re-solve locks the coach or while the overlay is closed.
   useEffect(() => {
-    if (!freshFailure || locked || !prefetchOk || !hasChallenge || inDebug || !challengeId) return;
+    if (!freshFailure || locked || tryFirst || !prefetchOk || !hasChallenge || inDebug || !challengeId) return;
     prefetch(prefetchKey(challengeId, failure), () =>
       callCoach('/diagnose', buildRequest(snapshot, 'debug', 1, '', buildHistorySummary(memory))),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [challengeId, failure, freshFailure, locked, prefetchOk, hasChallenge, inDebug]);
+  }, [challengeId, failure, freshFailure, locked, tryFirst, prefetchOk, hasChallenge, inDebug]);
 
   // Keys are absolute entry indexes, so a card keeps its typewriter state while the list grows.
   const rows: ReactNode[] = recent.map((entry, i) => {
@@ -236,6 +238,23 @@ export function Coach({
     rows.splice(Math.max(at, 0), 0, <ThinkingLog key="think" steps={thinking.steps} done={thinking.done} seconds={thinking.seconds} />);
   }
 
+
+  if (tryFirst) {
+    const edited = !!snapshot.attempt?.edited;
+    return (
+      <section className="coach">
+        <div className="intro">
+          <p className="intro-title">Give it a try first.</p>
+          <p className="intro-sub">Write your own code and run the tests. If you're still stuck, I'm here.</p>
+        </div>
+        <ul className="try-steps">
+          <li className={edited ? 'done' : undefined}>Write your own code</li>
+          <li>Run Tests</li>
+        </ul>
+        <TeachFooter snapshot={snapshot} memory={memory} locked resetKey={challengeId} />
+      </section>
+    );
+  }
 
   return (
     <section className="coach">
@@ -309,7 +328,7 @@ export function Coach({
               }
             }}
             placeholder="Think out loud: what do you see?"
-            rows={1}
+            rows={2}
             maxLength={2000}
             disabled={loading}
           />

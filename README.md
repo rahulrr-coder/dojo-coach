@@ -24,7 +24,7 @@ Dojo Coach sits next to the Dojo editor. It reads the problem, the student's cod
 
 Dojo Coach is Dojo's **support wheels**: it shows up right inside the workout, reads the page itself, points at the spot without ever writing code, steps back so the student writes the fix, and is built to come off (the cold re-solve proves it did).
 
-1. **Icon.** On any `/dojo/workout/...` page a small icon appears at the top-right corner of the editor ("Stuck?"). No toolbar or menu needed.
+1. **Icon.** On any `/dojo/workout/...` page a small icon appears at the top-right corner of the editor. No toolbar or menu needed. **Try it first:** help stays off until the student has written their own code and run the tests with it; when that run fails, a "Stuck? I can help." popup appears.
 2. **Sweep.** The first click on a challenge plays a short scan: a grid, a sweeping band and corner brackets lock onto the problem, your code and the test result, with a small log of what was read. Later opens skip it.
 3. **Panel.** A frosted panel grows out of the icon. One main action: "Why did it fail?" after a fresh failing run, otherwise "Get a hint".
 4. **Thinking.** While the coach works, a terminal-style log lists real facts the extension already has (the compiler line, the failing case, earlier hints). It never shows the model's reasoning.

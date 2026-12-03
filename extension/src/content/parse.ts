@@ -13,6 +13,7 @@ export interface TestCaseFields {
   input: string;
   expectedOutput: string;
   output: string;
+  compilerMessage: string; // Dojo's "Compiler Message" box (Java/C++ compile errors)
 }
 
 const HEADING_RE = /^(Input Format|Output Format|Constraints|Examples?(?:\s*\d+)?|Note)\s*:?\s*(.*)$/i;
@@ -79,15 +80,17 @@ export function hashText(text: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-// Splits a test-case panel's text on the label lines "Input", "Expected Output", "Output".
+// Splits a test-case panel's text on the label lines "Input", "Expected Output",
+// "Compiler Message" (shown between them on a compile error) and "Output".
 export function parseTestCase(regionText: string): TestCaseFields {
-  const fields: Record<keyof TestCaseFields, string[]> = { input: [], expectedOutput: [], output: [] };
+  const fields: Record<keyof TestCaseFields, string[]> = { input: [], expectedOutput: [], output: [], compilerMessage: [] };
   let current: keyof TestCaseFields | null = null;
   for (const rawLine of regionText.split('\n')) {
     const label = rawLine.trim().replace(/:$/, '').toLowerCase();
     if (label === 'input') current = 'input';
     else if (label === 'expected output') current = 'expectedOutput';
     else if (label === 'output') current = 'output';
+    else if (label === 'compiler message') current = 'compilerMessage';
     else if (current) fields[current].push(rawLine);
   }
   const join = (lines: string[]) => lines.join('\n').trim();
@@ -95,6 +98,7 @@ export function parseTestCase(regionText: string): TestCaseFields {
     input: join(fields.input),
     expectedOutput: join(fields.expectedOutput),
     output: join(fields.output),
+    compilerMessage: join(fields.compilerMessage),
   };
 }
 

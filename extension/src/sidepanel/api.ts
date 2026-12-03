@@ -81,8 +81,11 @@ export function buildRequest(
   const result = snapshot.testResult;
   const shown = result?.selectedCase && !result.selectedCase.hidden ? result.selectedCase : null;
   const output = shown?.output ?? '';
-  // A traceback, Java exception, compiler error or JS error goes in error_text.
+  // Dojo shows a compile error in its own "Compiler Message" box; a traceback,
+  // Java exception or JS error printed as the output also goes in error_text.
+  const compilerMessage = shown?.compilerMessage ?? '';
   const isError = looksLikeError(output);
+  const errorText = compilerMessage || (isError ? output : '');
 
   return {
     challenge: {
@@ -101,7 +104,7 @@ export function buildRequest(
       visible_input: cap(shown?.input ?? '', MAX_TEXT),
       expected_output: cap(shown?.expectedOutput ?? '', MAX_TEXT),
       actual_output: isError ? '' : cap(output, MAX_TEXT),
-      error_text: isError ? cap(output, MAX_TEXT) : '',
+      error_text: cap(errorText, MAX_TEXT),
     },
     history_summary: cap(historySummary, 4000),
     mode,

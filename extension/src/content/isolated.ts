@@ -183,7 +183,7 @@ function hasLine(text: string, label: string): boolean {
 // The selected test-case tab is the only one visible.
 function readSelectedCase(): TestCase | null {
   if (findText((t) => t.includes(HIDDEN_CASE_TEXT))) {
-    return { hidden: true, input: '', expectedOutput: '', output: '' };
+    return { hidden: true, input: '', expectedOutput: '', output: '', compilerMessage: '' };
   }
   const expected = findText((t) => t.trim().replace(/:$/, '').toLowerCase() === 'expected output');
   for (let el = expected?.parentElement ?? null; el && el !== document.body; el = el.parentElement) {

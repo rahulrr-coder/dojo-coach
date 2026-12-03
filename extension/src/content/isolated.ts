@@ -12,11 +12,13 @@ import {
   type Challenge,
   type DojoSnapshot,
   type IsolatedToMain,
+  type PageToolbarMessage,
   type PanelMessage,
   type TestCase,
   type TestResult,
 } from '../shared/messages';
 import { BUILD_ID } from '../shared/build';
+import { initOverlay, isInsideOverlay, syncOverlay, toggleOverlay } from './overlay';
 import { isWorkoutPath } from '../shared/paths';
 import { languageFromPath, normalizeLanguage } from '../shared/language';
 import {
@@ -274,17 +276,23 @@ window.addEventListener('message', (event: MessageEvent) => {
 // Editor typing churns the DOM constantly; code changes arrive via postMessage
 // instead, so mutations that are only inside the editor are ignored.
 const observer = new MutationObserver((mutations) => {
+  syncOverlay();
   if (!isWorkoutPage()) return;
-  if (mutations.every((m) => insideEditor(m.target))) return;
+  // Ignore the editor's own churn and anything inside our overlay, or its animation would loop.
+  if (mutations.every((m) => insideEditor(m.target) || isInsideOverlay(m.target))) return;
   scheduleSend();
 });
 observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 
-chrome.runtime.onMessage.addListener((msg: PanelMessage, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg: PanelMessage | PageToolbarMessage, _sender, sendResponse) => {
   if (msg?.type === 'DOJO_GET_SNAPSHOT') {
     sendResponse(isWorkoutPage() ? buildSnapshot() : null);
+  } else if (msg?.type === 'TOGGLE_OVERLAY') {
+    toggleOverlay(); // does nothing outside /dojo/workout
   }
 });
+
+initOverlay();
 
 requestCode();
 scheduleSend();

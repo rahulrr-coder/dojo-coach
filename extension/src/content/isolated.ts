@@ -18,6 +18,7 @@ import { initOverlay, isInsideOverlay, setCoachState, syncOverlay, toggleOverlay
 import { ATTEMPT_PREFIX, attemptKey, fromSaved, isEdited, isUnlocked, observe, type AttemptState } from '../shared/attempt';
 import { LANGUAGE_LABELS, looksLikeError, resolveLanguage, type Language } from '../shared/language';
 import type { ScanInfo } from './scan';
+import { buildProbeReport, PROBE_ENABLED, PROBE_SOURCE } from './probe';
 import { adapterFor } from './sites';
 import { insideEditor } from './sites/dom';
 
@@ -187,6 +188,25 @@ const observer = new MutationObserver((mutations) => {
   scheduleSend();
 });
 observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+// Demo builds only: `window.postMessage({ source: 'dojo-coach-probe' }, '*')` in the console prints what the
+// adapter found (see content/probe.ts). Console only; nothing is stored or sent.
+if (PROBE_ENABLED) {
+  window.addEventListener('message', (event: MessageEvent) => {
+    if (event.source !== window || (event.data as { source?: string } | null)?.source !== PROBE_SOURCE) return;
+    const practice = isPracticePage();
+    const report = buildProbeReport({
+      site: adapter.site,
+      practice,
+      snapshot: practice ? buildSnapshot() : null,
+      monacoLanguage,
+      pageLanguage: practice ? adapter.languageFromPage() : null,
+      run: practice ? adapter.runState() : null,
+      regions: practice ? adapter.regions() : null,
+    });
+    console.table(report);
+  });
+}
 
 chrome.runtime.onMessage.addListener((msg: PanelMessage | PageToolbarMessage, _sender, sendResponse) => {
   if (msg?.type === 'DOJO_GET_SNAPSHOT') {

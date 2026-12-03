@@ -106,3 +106,32 @@ Mark each ✅ / ❌ with a note. "Expected" is what the student should see.
 - [ ] Two challenges prepared: one Java compile error (C2 → W3), one Python wrong-output (C4, C9).
 - [ ] Record the full video once as the backup for the live Meet pitch.
 - [ ] Screen-share at 1440 px wide, browser zoom 100%, notifications off.
+
+## 7. v3 (thinking ladder, skills, three sites, skins, profile)
+
+Run `cd extension && npm test` and `cd backend && pytest` first. The adapter tests use hand-made pages: they prove the wiring and the parsing, **not** that LeetCode's and HackerRank's real selectors are right. That is what the probe is for.
+
+### The probe (demo builds only)
+
+Build with `VITE_DEMO_MODE=true npm run build`, reload the extension and the tab, open a practice page, then in the page console run:
+
+```js
+window.postMessage({ source: 'dojo-coach-probe' }, '*')
+```
+
+It prints one table: site, practice page?, challenge id and title, statement length, examples and constraints found?, hints opened, code lines, language (Monaco id, page text, normalised), test result, visible case?, run state, and whether the problem / code / tests regions were found. A `NO`, `(none)` or `0` where something should be means a selector needs fixing in the `*_SELECTORS` table at the top of `extension/src/content/sites/<site>.ts`. It never prints the code or the statement text, and it only logs: nothing is sent or stored. On a contest, test or assessment page it prints only "practice page? NO" and reads nothing.
+
+### Per-site check (do each once: LeetCode "Two Sum", HackerRank "Simple Array Sum", any Dojo workout)
+
+1. Open the page: the icon appears at the editor's corner (skin colours, right name). Run the probe: nothing important is empty.
+2. Write something and run it with a wrong answer: the probe shows the test result and a visible case; "Stuck? I can help." appears; "Why did it fail?" answers from what is on the page.
+3. Introduce a compile error: the probe shows the message; the coach names the line and the fix, not the code.
+4. Switch the editor to a language that is not Python, C++, Java or JavaScript: the panel shows the "not supported yet" note and sends nothing (check the Network tab).
+5. Open a contest or test page (`leetcode.com/contest/...`, `hackerrank.com/contests/...`, `/test/...`): no icon, no overlay, no console output, even from the probe.
+
+### Ladder, skill level, profile
+
+- First open: the skill picker appears once. Pick Beginner: replies are in plain words with small examples. Change it to Advanced in the profile: replies get short.
+- Ladder: reply to "understand" in your own words: the bar moves to brute force with a toast. "Bigger hint" stays in the same phase. A vague reply does not advance it. Debug mode ("Why did it fail?") still shows three dots.
+- Profile: solved counts per platform go up after a solve; sign out and in keeps the profile on this device.
+- Demo skin switcher (demo build): cycles Dojo, LeetCode and HackerRank live: panel, icon and the next scan change; a reload keeps the choice.

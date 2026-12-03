@@ -2,7 +2,7 @@
 
 **Team Fable · Kalvium SolveX 2026**
 
-A browser extension that coaches Kalvium students on Dojo coding problems without ever giving them the code.
+A browser extension that coaches students on coding problems without ever giving them the code. Built for Kalvium's Dojo, and now also on **LeetCode** and **HackerRank**, with a skin for each site.
 
 ## The problem
 
@@ -13,7 +13,10 @@ Students get stuck on Dojo problems. They don't know how to start, and failed te
 Dojo Coach sits next to the Dojo editor. It reads the problem, the student's code and their test results, then guides them step by step:
 
 - **Understands the challenge:** reads the problem, constraints, examples, the student's code and the latest test result automatically. No copy-pasting into a chatbot.
-- **Coaches in 3 levels:** a nudge, then the approach, then a reasoning breakdown that leaves the last step to the student. It never writes code, even at the last level. A proven problem-solving method (UMPIRE) guides each hint behind the scenes, without lecturing the student about it.
+- **Thinking ladder:** in start mode the coach walks the student through five phases in order: *understand → brute force → optimise → plan → build*. It asks for the brute force first and celebrates it before talking about anything faster. A phase opens only when the student has shown the previous one in their own words. "Bigger hint" goes deeper inside the current phase (levels 1 to 3) and never jumps ahead. A small 5-step bar shows where they are. "Why did it fail?" keeps its own 3 levels.
+- **Skill level:** the student picks Beginner, Intermediate or Advanced on first open (changeable in the profile). It changes how the coach talks (plain words and small steps for Beginner, short replies for Advanced), never what it gives away. It never writes code at any level. A proven problem-solving method (UMPIRE) guides each hint behind the scenes, without lecturing the student about it.
+- **Three sites, one coach:** Dojo, LeetCode (`leetcode.com/problems/*`) and HackerRank (`hackerrank.com/challenges/*/problem`). Each site is a small adapter that fills the same snapshot, so the panel, memory, coaching and backend don't care which site it is. Each site gets its own skin (palette, icon, scan, name: Dojo Coach, LeetCode Coach, HackerRank Coach; no site logos). Only practice pages are touched: tests, contests and assessments are left completely alone.
+- **Profile:** display name, skill level, sign in / sign out and problems solved per platform.
 - **Helps with the language:** a student who knows the logic but can't write it in Python, C++, Java or JavaScript gets the right construct named and explained in words, never the line itself.
 - **Explains failures:** sorts each failure into syntax, runtime, logic, edge case, efficiency, constraint violation or unknown, and says what it actually saw versus what it suspects.
 - **Remembers attempts and the conversation:** keeps each attempt and the coach conversation on the student's own computer, so it builds on earlier hints and the chat is still there after switching tabs or sites.
@@ -24,7 +27,7 @@ Dojo Coach sits next to the Dojo editor. It reads the problem, the student's cod
 
 Dojo Coach is Dojo's **support wheels**: it shows up right inside the workout, reads the page itself, points at the spot without ever writing code, steps back so the student writes the fix, and is built to come off (the cold re-solve proves it did).
 
-1. **Icon.** On any `/dojo/workout/...` page a small icon appears at the top-right corner of the editor. No toolbar or menu needed. **Try it first:** help stays off until the student has written their own code and run the tests with it; when that run fails, a "Stuck? I can help." popup appears.
+1. **Icon.** On any practice page (a Dojo workout, a LeetCode problem, a HackerRank challenge) a small icon appears at the top-right corner of the editor. No toolbar or menu needed. **Try it first:** help stays off until the student has written their own code and run the tests with it; when that run fails, a "Stuck? I can help." popup appears.
 2. **Sweep.** The first click on a challenge plays a short scan: a grid, a sweeping band and corner brackets lock onto the problem, your code and the test result, with a small log of what was read. Later opens skip it.
 3. **Panel.** A frosted panel grows out of the icon. One main action: "Why did it fail?" after a fresh failing run, otherwise "Get a hint".
 4. **Thinking.** While the coach works, a terminal-style log lists real facts the extension already has (the compiler line, the failing case, earlier hints). It never shows the model's reasoning.
@@ -91,21 +94,22 @@ Build options (environment variables for `npm run build`):
 | Variable | Effect |
 |---|---|
 | `VITE_BACKEND_URL` | Backend to call (default `http://localhost:8000`) |
-| `VITE_DEMO_MODE=true` | Cold re-solve comes back after 2 minutes instead of 48 hours (for the showcase and demo video; fixed at build time) |
+| `VITE_DEMO_MODE=true` | Cold re-solve comes back after 2 minutes instead of 48 hours; a small **skin switcher** in the panel cycles the Dojo / LeetCode / HackerRank skins live on any page; the console **probe** is on (see `docs/TESTING.md`). For the showcase and demo video; fixed at build time |
 
 ## Features
 
 - **Challenge reading:** problem, constraints, examples, language, the code in the editor and the latest test result, including when Dojo switches challenge without changing the URL.
-- **3-level coaching:** nudge, approach, reasoning breakdown. The student can reply and the next hint adapts. The backend rejects any reply containing code (Python, C++, Java and JavaScript).
+- **Coaching depth:** three levels inside each ladder phase (and in debug mode). The student can reply and the next hint adapts. The backend rejects any reply containing code (Python, C++, Java and JavaScript).
 - **Failure diagnosis:** syntax, runtime, logic, edge case, efficiency, constraint violation or unknown, each marked *observed* (seen on the page) or *likely* (a hypothesis).
 - **Attempt memory:** per challenge, kept locally. A short summary goes with each request so hints don't repeat.
-- **Dojo hints:** only hints the student has already opened are read. The extension never clicks "View Hint".
-- **Cold re-solve:** a challenge that needed level 2 or 3 help returns after 48 hours with the coach locked. A comparison card shows first time vs this time.
+- **Hints:** only hints the student has already opened are read (Dojo, and LeetCode toggles that are already open). The extension never clicks anything on the page.
+- **Cold re-solve (Dojo only):** a challenge that needed level 2 or 3 help returns after 48 hours with the coach locked. A comparison card shows first time vs this time.
 
 ## Privacy
 
 - Code, test results and attempt history live in `chrome.storage.local` in the student's browser.
 - Each coaching request sends the current challenge text, code, latest test result and a short history summary to the backend, which forwards it to the model. The backend stores nothing and does not log student code.
+- **Accounts (v3):** sign-in goes through one `auth` module, a local stub for now. The only data that may leave the browser, once Supabase is connected, is the profile (display name, email, skill level) and per-platform solved counts. Code, coach threads, replies and attempt history never leave the browser; the module only ever sees those whitelisted fields.
 - There are no API keys in the extension. All model calls go through the backend.
 - **Copy prompt for my AI** puts a teaching prompt on the clipboard (problem, your code, latest test result, hints seen). Nothing is sent anywhere by the extension: you choose whether to paste it into another assistant, and that assistant's own privacy rules then apply.
 
@@ -114,7 +118,8 @@ Build options (environment variables for `npm run build`):
 ```bash
 cd backend && pytest        # no-code guard, response format, language handling (model mocked)
 cd extension && npm test    # page parsing, language detection, request building, memory, cold re-solve,
-                            # thinking log, skills and win screen, overlay geometry, LAYOUT validator, prefetch
+                            # thinking log, skills and win screen, overlay geometry, LAYOUT validator, prefetch,
+                            # thinking ladder, profile and auth stub, skins, site adapters (fixtures), probe
 ```
 
 ## Monitoring

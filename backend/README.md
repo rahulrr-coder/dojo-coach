@@ -24,7 +24,7 @@ To deploy, see the "Deploy" section in the root `README.md` (start command: `uvi
 | POST | `/coach` | Coaching reply for `mode` "start" or "debug" |
 | POST | `/diagnose` | Same as `/coach` but always in debug mode |
 
-Request and response follow the API contract in `CLAUDE.md`. In start mode the reply's `category` is `approach`.
+Request and response follow the API contract in `CLAUDE.md`. In start mode the reply's `category` is `approach`. v3 adds optional request fields `site`, `phase` and `skill_level` and response fields `phase` (always the requested one) and `phase_done` (start mode only; never in `build`). In start mode the no-code guard also blocks technique names in the `understand` and `brute_force` phases at every level and in `optimise` at level 1.
 
 ## How a reply is made
 

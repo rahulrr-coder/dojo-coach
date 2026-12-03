@@ -67,7 +67,7 @@ def is_safe(*texts: str) -> bool:
     return all(find_code(t) is None for t in texts)
 
 
-# Level 1 is a nudge: it must not name the technique. A leak only costs a retry.
+# A nudge, and the early thinking-ladder phases, must not name the technique. A leak only costs a retry.
 _LEVEL1_GIVEAWAYS = re.compile(
     r"\b(binary search|bisect\w*|half|halves|halving|midpoint|middle element|two[- ]pointers?|"
     r"sliding window|hash ?(map|set|table)|dictionary|prefix sums?|recursion|recursive|"
@@ -77,9 +77,20 @@ _LEVEL1_GIVEAWAYS = re.compile(
 )
 
 
-def find_level_leak(level: int, *texts: str) -> str | None:
-    """Return the giveaway word if a level-1 nudge names a technique, else None."""
-    if level != 1:
+def leak_check_applies(level: int, phase: str | None) -> bool:
+    """Should technique names be blocked for this hint?
+
+    Start mode (v3): any level in `understand` and `brute_force`, level 1 in `optimise`.
+    `plan` and `build` may name techniques. `phase=None` is debug mode (or a v2 caller): level 1 only.
+    """
+    if phase in ("understand", "brute_force"):
+        return True
+    return level == 1 and phase in (None, "optimise")
+
+
+def find_level_leak(level: int, *texts: str, phase: str | None = None) -> str | None:
+    """Return the giveaway word if a hint names a technique it must not name yet, else None."""
+    if not leak_check_applies(level, phase):
         return None
     for text in texts:
         match = _LEVEL1_GIVEAWAYS.search(text or "")

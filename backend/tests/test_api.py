@@ -57,7 +57,7 @@ def test_coach_returns_contract_shape(monkeypatch):
     fake_llm(monkeypatch, [json.dumps(GOOD)])
     r = client.post("/coach", json=REQUEST)
     assert r.status_code == 200
-    assert set(r.json()) == {"category", "evidence", "message", "question", "level", "stage"}
+    assert set(r.json()) == {"category", "evidence", "message", "question", "level", "stage", "phase", "phase_done"}
     assert r.json()["level"] == 1
     assert r.json()["stage"] == "match"
 

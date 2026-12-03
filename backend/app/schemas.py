@@ -19,6 +19,10 @@ Evidence = Literal["observed", "likely"]
 # UMPIRE: Understand, Match a known pattern, Plan, Implement, Review, Evaluate.
 Stage = Literal["understand", "match", "plan", "implement", "review", "evaluate"]
 Language = Literal["python", "cpp", "java", "javascript"]
+# v3: the site the student is on, the thinking-ladder phase and the student's skill level.
+Site = Literal["dojo", "leetcode", "hackerrank"]
+Phase = Literal["understand", "brute_force", "optimise", "plan", "build"]
+SkillLevel = Literal["beginner", "intermediate", "advanced"]
 
 LANGUAGE_ALIASES = {
     "python": "python", "python3": "python", "py": "python",
@@ -75,6 +79,10 @@ class CoachRequest(BaseModel):
     mode: Mode = "start"
     level: int = Field(1, ge=1, le=3)
     student_reply: str = Field("", max_length=2000)
+    # v3 fields are optional so an older extension build still works.
+    site: Site = "dojo"
+    phase: Phase = "understand"
+    skill_level: SkillLevel = "intermediate"
 
 
 class CoachResponse(BaseModel):
@@ -84,3 +92,6 @@ class CoachResponse(BaseModel):
     question: str
     level: int = Field(ge=1, le=3)
     stage: Stage
+    # v3: always the requested phase; true only when the student's reply shows it (start mode only).
+    phase: Phase = "understand"
+    phase_done: bool = False

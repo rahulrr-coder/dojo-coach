@@ -40,13 +40,20 @@ describe('buildTeachPrompt', () => {
   const text = buildTeachPrompt(snap(), memory());
 
   it('sets the tutor role, the rules and the closing line', () => {
-    expect(text).toContain("You are a Socratic DSA tutor using the UMPIRE method");
-    expect(text).toContain("Teach me; don't solve it.");
+    expect(text).toContain('Be my coding coach');
     expect(text).toMatch(/one question at a time/i);
     expect(text).toMatch(/Never write code or the final solution, in any language/);
-    expect(text).toMatch(/after I have tried 3 times/);
+    expect(text).toMatch(/Even if I ask for it, say no kindly/);
+    expect(text).toMatch(/always leave the final step for me/);
+    expect(text).toMatch(/know the logic but can't write it in my language/);
     expect(text).toMatch(/constraints/i);
-    expect(text.endsWith("Start by asking which UMPIRE step I'm stuck on.")).toBe(true);
+    expect(text.endsWith('Begin with one short question about the part I seem stuck on.')).toBe(true);
+  });
+
+  it('keeps the coaching method subtle: no framework names', () => {
+    expect(text).not.toMatch(/UMPIRE/i);
+    expect(text).toMatch(/Don't name any method, framework or step to me/);
+    expect(text).not.toMatch(/Coach \(level/);
   });
 
   it('includes the problem, language, code, failing case, trail and hints seen', () => {
@@ -81,8 +88,8 @@ describe('buildTeachPrompt', () => {
     hugeSnap.testResult!.selectedCase = { hidden: false, input: big, expectedOutput: big, output: big };
     const out = buildTeachPrompt(hugeSnap, memory());
     expect(out.length).toBeLessThanOrEqual(MAX_PROMPT_CHARS);
-    expect(out.endsWith("Start by asking which UMPIRE step I'm stuck on.")).toBe(true);
-    expect(out).toContain('Socratic DSA tutor');
+    expect(out.endsWith('Begin with one short question about the part I seem stuck on.')).toBe(true);
+    expect(out).toContain('Be my coding coach');
   });
 
   it('handles an empty editor, no test run and no memory', () => {

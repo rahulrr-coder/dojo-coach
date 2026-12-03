@@ -188,3 +188,25 @@ def test_prompt_teaches_the_umpire_stages():
 
     for word in ("understand", "match", "plan", "implement", "review", "evaluate", "UMPIRE", '"stage"'):
         assert word in SYSTEM_PROMPT
+
+
+def test_prompt_keeps_the_framework_internal():
+    from app.prompts import SYSTEM_PROMPT
+
+    assert "Framework (internal)" in SYSTEM_PROMPT
+    assert 'never write "UMPIRE"' in SYSTEM_PROMPT
+
+
+def test_prompt_level_3_leaves_the_last_step_to_the_student():
+    from app.prompts import SYSTEM_PROMPT
+
+    assert "Never hand over the complete recipe" in SYSTEM_PROMPT
+    assert "leave at least one key decision for them" in SYSTEM_PROMPT
+
+
+def test_prompt_helps_translate_logic_into_the_language_without_code():
+    from app.prompts import SYSTEM_PROMPT
+
+    assert "Knowing the logic but not the language" in SYSTEM_PROMPT
+    assert 'stage "implement"' in SYSTEM_PROMPT
+    assert "Never write the line for them" in SYSTEM_PROMPT

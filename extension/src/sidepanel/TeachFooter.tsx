@@ -1,4 +1,3 @@
-import { BUILD_LABEL } from '../shared/build';
 import { useState } from 'react';
 import type { DojoSnapshot } from '../shared/messages';
 import type { ChallengeMemory } from '../shared/memory';
@@ -42,9 +41,7 @@ export function TeachFooter({
   return (
     <div className="teach">
       <div className="foot-row">
-        <span className="foot-note" title="Dojo Coach version and build time">
-          never writes your code · {BUILD_LABEL}
-        </span>
+        <span className="foot-note">never writes your code</span>
         <button
           type="button"
           className="link quiet copy-btn"

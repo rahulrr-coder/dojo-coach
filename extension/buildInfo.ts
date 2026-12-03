@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // One version label per `npm run build`, e.g. "v0.2.0 · 3 Dec 16:42". It is stamped into
-// dist/manifest.json as `version_name` (shown in chrome://extensions) and into the panel's footer,
+// dist/manifest.json as `version_name` (shown in chrome://extensions) and named in the panel's stale-tab warning,
 // so you can tell which build a tab is running.
 const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf8'));
 

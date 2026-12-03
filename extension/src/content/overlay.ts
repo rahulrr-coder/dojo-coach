@@ -6,6 +6,7 @@ import { HOST_SOURCE, type HostViewMessage, type LayoutView } from '../shared/me
 import { parseLayoutMessage } from '../shared/layoutMessage';
 import { fullBox, pillBox, type Box } from '../shared/overlayGeometry';
 import { isWorkoutPath } from '../shared/paths';
+import { reducedMotion as scanReduced, runScan, type ScanInfo } from './scan';
 
 export const ROOT_ID = 'dojo-coach-root';
 const EDITOR_SELECTOR = '.monaco-editor';
@@ -76,6 +77,9 @@ let iframe: HTMLIFrameElement | null = null;
 let view: LayoutView = 'closed';
 let raf = 0;
 let listening = false;
+let scanning = false;
+const scanned = new Set<string>(); // challenge ids whose sweep already played
+let scanInfo: (() => ScanInfo) | null = null;
 
 const extensionOrigin = () => new URL(chrome.runtime.getURL('')).origin;
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -172,15 +176,33 @@ function ensureFrame(): void {
   shadow.append(frame);
 }
 
-// Click on the auto icon. (V7 plays the sweep first.)
-function openFromIcon(): void {
+// Opening the panel: the first time per challenge, the sweep plays first; later opens skip it.
+async function openPanel(): Promise<void> {
+  if (scanning) return;
+  const info = scanInfo?.();
+  const regions = info ? Object.values(info.regions).some((r) => !!r) : false;
+  if (info && shadow && regions && info.key && !scanned.has(info.key) && !scanReduced()) {
+    scanned.add(info.key);
+    scanning = true;
+    icon?.classList.remove('show');
+    try {
+      await runScan(shadow, info);
+    } finally {
+      scanning = false;
+    }
+    if (!host) return; // torn down meanwhile
+  }
   setView('full');
+}
+
+function openFromIcon(): void {
+  void openPanel();
 }
 
 // Keeps the icon glued to the editor's top-right corner and out of Dojo's own controls.
 function positionIcon(editor: Box | null): void {
   if (!icon) return;
-  const show = !!editor && view === 'closed';
+  const show = !!editor && view === 'closed' && !scanning;
   icon.classList.toggle('show', show);
   if (!show || !editor) return;
   const left = editor.left + editor.width - 56;
@@ -255,7 +277,8 @@ export function setView(next: LayoutView): void {
 
 export function toggleOverlay(): void {
   if (!isWorkoutPath(location.pathname)) return;
-  setView(view === 'closed' ? 'full' : 'closed');
+  if (view === 'closed') void openPanel();
+  else setView('closed');
 }
 
 export function destroyOverlay(): void {
@@ -265,6 +288,7 @@ export function destroyOverlay(): void {
   document.getElementById(ROOT_ID)?.remove();
   editorWatch?.ro.disconnect();
   editorWatch = null;
+  scanning = false;
   host = shadow = icon = iconBtn = frame = iframe = null;
   iconShift = 0;
   view = 'closed';
@@ -291,7 +315,8 @@ export function syncOverlay(): void {
   }
 }
 
-export function initOverlay(): void {
+export function initOverlay(getScanInfo: () => ScanInfo): void {
+  scanInfo = getScanInfo;
   document.getElementById(ROOT_ID)?.remove(); // a stale copy left by a reloaded extension
   window.setInterval(syncOverlay, 500);
   syncOverlay();

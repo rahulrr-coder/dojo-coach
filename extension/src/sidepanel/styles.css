@@ -47,9 +47,14 @@ body {
   background: var(--panel);
 }
 
-html[data-mode='overlay'],
-html[data-mode='overlay'] body {
+html[data-mode='overlay'] {
   background: transparent;
+}
+
+/* The frame (shadow host) rounds and clips the corners; the ink fills the whole iframe. */
+html[data-mode='overlay'] body {
+  background: var(--panel);
+  min-height: 100vh;
 }
 
 body {
@@ -62,12 +67,6 @@ body {
   min-height: 100vh;
 }
 
-html[data-mode='overlay'] #root {
-  background: var(--panel);
-  border-radius: var(--radius-panel);
-  min-height: 100vh;
-  overflow: hidden;
-}
 
 main {
   padding: 0 16px 24px;

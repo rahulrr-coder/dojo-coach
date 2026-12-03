@@ -20,7 +20,8 @@ import {
 import { BUILD_ID } from '../shared/build';
 import { initOverlay, isInsideOverlay, syncOverlay, toggleOverlay } from './overlay';
 import { isWorkoutPath } from '../shared/paths';
-import { languageFromPath, normalizeLanguage } from '../shared/language';
+import { languageFromPath, LANGUAGE_LABELS, looksLikeError, normalizeLanguage } from '../shared/language';
+import type { ScanInfo } from './scan';
 import {
   extractStatement,
   firstSentence,
@@ -292,7 +293,44 @@ chrome.runtime.onMessage.addListener((msg: PanelMessage | PageToolbarMessage, _s
   }
 });
 
-initOverlay();
+// ---- Sweep info ------------------------------------------------------------
+// The three boxes the sweep points at, and the real facts for its log.
+function findRegions(): ScanInfo['regions'] {
+  const label = findLabel();
+  const banner = findText((t) => /You have passed/i.test(t))?.parentElement ?? null;
+  const editor = [...document.querySelectorAll(EDITOR_SELECTOR)].find(isVisible) ?? null;
+  return { problem: label ? findLeftPane(label.el) : null, code: editor, tests: banner };
+}
+
+function scanInfo(): ScanInfo {
+  const snap = buildSnapshot();
+  const c = snap.challenge;
+  const sections = c ? [c.statement, c.inputFormat, c.outputFormat, c.constraints, c.examples].filter((x) => x.trim()).length : 0;
+  const facts: string[] = [];
+  if (c) facts.push(`› problem ${c.label} · ${sections} ${sections === 1 ? 'section' : 'sections'}`);
+  const lines = snap.code ? snap.code.split('\n').length : 0;
+  facts.push(`› code ${LANGUAGE_LABELS[snap.language]} · ${lines} ${lines === 1 ? 'line' : 'lines'}`);
+  const r = snap.testResult;
+  if (r) {
+    const sc = r.selectedCase;
+    const kind = sc?.compilerMessage
+      ? 'compile error'
+      : sc?.hidden
+        ? 'hidden case'
+        : sc && looksLikeError(sc.output)
+          ? 'runtime error'
+          : r.passed === r.total
+            ? 'all passing'
+            : 'wrong output';
+    facts.push(`› tests ${r.passed}/${r.total} · ${kind}`);
+  } else {
+    facts.push('› tests not run yet');
+  }
+  facts.push('✓ ready');
+  return { key: snap.challengeKey, regions: findRegions(), facts };
+}
+
+initOverlay(scanInfo);
 
 requestCode();
 scheduleSend();

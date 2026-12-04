@@ -123,7 +123,7 @@ export default function Progress() {
         </div>
         <div className="sites">
           {SITES.map((s) => (
-            <div className="site" key={s}>
+            <div className="site" key={s} data-site={s}>
               <span className="site-num">{summary.counts[s]}</span>
               <span className="site-name">{SITE_LABELS[s]}</span>
             </div>

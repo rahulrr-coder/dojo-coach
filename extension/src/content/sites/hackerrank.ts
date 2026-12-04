@@ -17,7 +17,7 @@ export const HACKERRANK_SELECTORS = {
   statement: '.challenge-body-html, .problem-statement', // the problem text
   title: '.hr_tour-challenge-name, h1.ui-icon-label, h1', // else document.title minus " | HackerRank"
   result: '.challenge-response, .run-code-result, [class*="compile-output"]', // verdict + blocks after Run / Submit
-  languageControl: 'button, [role="combobox"], [role="button"], .select2-chosen', // found by its text (LANGUAGE_RE)
+  languageControl: '.select-language, button, [role="combobox"], [role="button"], .select2-chosen', // found by its text (LANGUAGE_RE)
 } as const;
 
 const SEL = HACKERRANK_SELECTORS;

@@ -1672,6 +1672,30 @@ html[data-mode='overlay'] .header {
   color: var(--fg);
   font-weight: 600;
 }
+.lang-stats {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 13px/1.5 var(--font-body);
+  color: var(--muted);
+}
+.lang-stats th,
+.lang-stats td {
+  padding: 4px 6px;
+  text-align: right;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+}
+.lang-stats th:first-child {
+  text-align: left;
+}
+.lang-stats tbody th,
+.lang-stats td {
+  color: var(--fg);
+  font-weight: 400;
+}
+.lang-stats thead th {
+  font-weight: 500;
+  font-size: 12px;
+}
 .profile .ghost {
   margin-top: 16px;
 }

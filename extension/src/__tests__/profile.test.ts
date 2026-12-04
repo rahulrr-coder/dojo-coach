@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// These tests cover the local stub: a build without Supabase keys (a dev .env may have them).
+vi.mock('../shared/supabase', () => ({ supabase: null }));
 import {
   DEFAULT_PROFILE,
   initialOf,
@@ -100,7 +103,7 @@ describe('auth stub', () => {
   it('signs in with a local session, and out again, keeping local data', async () => {
     expect(await getSession()).toBeNull();
     await saveProfile({ skillLevel: 'beginner' });
-    const s = await signIn(' Asha@Example.com ', ' Asha ');
+    const s = await signIn(' Asha@Example.com ', '', ' Asha ');
     expect(s).toEqual({ userId: 'local:asha@example.com', email: 'Asha@Example.com', displayName: 'Asha' });
     expect(await getSession()).toEqual(s);
     await signOut();
@@ -109,17 +112,17 @@ describe('auth stub', () => {
   });
 
   it('rejects an email that cannot be one', async () => {
-    await expect(signIn('nope', 'A')).rejects.toThrow('valid email');
+    await expect(signIn('nope', '', 'A')).rejects.toThrow('valid email');
     expect(data[SESSION_KEY]).toBeUndefined();
   });
 
   it('tells listeners when the session changes, until they unsubscribe', async () => {
     const seen: Array<string | null> = [];
     const off = onAuthChange((s) => seen.push(s?.email ?? null));
-    await signIn('a@b.co', '');
+    await signIn('a@b.co', '', '');
     await signOut();
     off();
-    await signIn('c@d.co', '');
+    await signIn('c@d.co', '', '');
     expect(seen).toEqual(['a@b.co', null]);
   });
 
@@ -134,9 +137,9 @@ describe('hard rule 3: only the profile and reduced solve records can be synced'
     site: 'leetcode', id: 'leetcode:two-sum', title: 'Two Sum', language: 'python', solvedAt: 5, runs: 3, hintsUsed: 2, maxLevel: 2, timeToSolveMs: 99, unaided: false, ...over,
   });
 
-  it('toSyncable keeps only problem id, title, site, solve time and hint count', () => {
+  it('toSyncable keeps only the problem, site, time, language and how much help it took', () => {
     const [out] = toSyncable([record({ ...({ code: 'print(1)', replies: ['x'], hints: ['h'] } as object) })]);
-    expect(Object.keys(out).sort()).toEqual(['hintsUsed', 'problemId', 'site', 'solvedAt', 'title']);
+    expect(Object.keys(out).sort()).toEqual(['hintsUsed', 'language', 'maxLevel', 'problemId', 'runs', 'site', 'solvedAt', 'timeToSolveMs', 'title', 'unaided']);
     expect(JSON.stringify(out)).not.toMatch(/print|replies|hints"/);
   });
 

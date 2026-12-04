@@ -94,6 +94,7 @@ Build options (environment variables for `npm run build`):
 | Variable | Effect |
 |---|---|
 | `VITE_BACKEND_URL` | Backend to call (default `http://localhost:8000`) |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Accounts and sync (put them in `extension/.env`, see `extension/.env.example`). The public **anon** key only, never `service_role`. Without them the profile stays a local stub |
 | `VITE_DEMO_MODE=true` | Cold re-solve comes back after 2 minutes instead of 48 hours; a small **skin switcher** in the panel cycles the Dojo / LeetCode / HackerRank skins live on any page; the console **probe** is on (see `docs/TESTING.md`). For the showcase and demo video; fixed at build time |
 
 ## Features
@@ -109,7 +110,7 @@ Build options (environment variables for `npm run build`):
 
 - Code, test results and attempt history live in `chrome.storage.local` in the student's browser.
 - Each coaching request sends the current challenge text, code, latest test result and a short history summary to the backend, which forwards it to the model. The backend stores nothing and does not log student code.
-- **Accounts (v3):** sign-in goes through one `auth` module, a local stub for now. The only data that may leave the browser, once Supabase is connected, is the profile (display name, email, skill level) and per-platform solved counts. Code, coach threads, replies and attempt history never leave the browser; the module only ever sees those whitelisted fields.
+- **Accounts (v3):** with the two Supabase variables set, students sign in with email + password, and only this leaves the browser: the profile (display name, skill level) and, per solved problem, the site, problem id, title, when it was solved, the language, how many hints and the deepest hint level used, whether it was solved without hints, the number of runs and the time to solve. Never code, hints' text, coach replies, threads or attempt history. Row-level security means a student can only read and write their own rows. `toSyncable` and `toSyncableProfile` in `extension/src/shared/auth.ts` are the only way data reaches Supabase, and Supabase is loaded only by the panel, never by the content scripts on the coding page. Sync failures (offline) are logged and never stop coaching. Without the variables, sign-in is a local stub and nothing leaves the browser.
 - There are no API keys in the extension. All model calls go through the backend.
 - **Copy prompt for my AI** puts a teaching prompt on the clipboard (problem, your code, latest test result, hints seen). Nothing is sent anywhere by the extension: you choose whether to paste it into another assistant, and that assistant's own privacy rules then apply.
 

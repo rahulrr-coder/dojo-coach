@@ -15,7 +15,8 @@ import { isOverlay, sendLayout } from '../shared/layout';
 import { HOST_SOURCE, type HostViewMessage, type WhoAmIMessage } from '../shared/messages';
 import { TeachFooter } from './TeachFooter';
 import { loadSolvedRecords, saveSolved } from '../shared/solved';
-import { syncProfile, syncSolved } from '../shared/auth';
+import { loadRemoteProfile, syncProfile, syncSolved } from '../shared/auth';
+import { isSkillLevel } from '../shared/profile';
 import { initialOf, SKILL_LABELS, type Profile as ProfileData } from '../shared/profile';
 import { useProfile, useSession } from './useProfile';
 import { SkillPicker } from './SkillPicker';
@@ -99,19 +100,32 @@ export function App() {
   }, [view, status, overlayClosed, wide]);
 
   // Keep a local record of the solve (dc:solved:<id>), written once per problem.
+  // Signed in: the new solve goes to the account right after it is saved.
   useEffect(() => {
-    if (memory?.solvedAt) void saveSolved(memory);
+    if (!memory?.solvedAt) return;
+    void saveSolved(memory).then(() => (session ? loadSolvedRecords().then(syncSolved) : undefined));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memory?.id, memory?.solvedAt]);
 
   // Signed in: keep the cloud copy in step. Only the profile and the reduced solve records go through
   // auth.ts (a no-op stub tonight), never code, hints or replies (hard rule 3).
+  // On sign-in: take the account's saved skill level and name (same student, another machine), else
+  // push this device's profile; then upload this device's solves.
+  const profileReady = !!profile;
+  useEffect(() => {
+    if (!session || !profileReady) return;
+    void (async () => {
+      const remote = await loadRemoteProfile();
+      if (remote && isSkillLevel(remote.skillLevel))
+        await updateProfile({ skillLevel: remote.skillLevel, ...(remote.displayName ? { displayName: remote.displayName } : {}) });
+      else if (profile) await syncProfile(profile);
+      await syncSolved(await loadSolvedRecords());
+    })();
+  }, [session?.userId, profileReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Later profile changes (skill level in the profile screen) while signed in.
   useEffect(() => {
     if (session && profile) void syncProfile(profile);
-  }, [session?.userId, profile?.skillLevel, profile?.displayName, profile?.email]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (session) void loadSolvedRecords().then(syncSolved);
-  }, [session?.userId, memory?.solvedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profile?.skillLevel, profile?.displayName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // While the student fixes their code, a new test run brings the panel back by itself.
   useEffect(() => {

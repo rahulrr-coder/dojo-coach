@@ -1,4 +1,4 @@
-# Demo plan for Vishal (live: 5 min, 4:00–9:00 in the pitch)
+# Demo plan for Vishal (live: about 5 min 20 s, 3:40–9:00 in the pitch)
 
 Same path for the live demo and the 2-minute recorded video, so every rehearsal is practice for both.
 Language everywhere: **Python 3**. Fixed problems only. No live "judge picks a problem" during the 5 minutes (see the end).
@@ -6,7 +6,7 @@ Language everywhere: **Python 3**. Fixed problems only. No live "judge picks a p
 ## 0. Setup that must be done before the day (on the laptop that will demo)
 
 - [ ] `git pull` on `main`. Backend: `backend/.env` has the model key. Extension: `extension/.env` has the Supabase URL + anon key and `VITE_WEB_URL=https://dojo-coach.netlify.app`. Build: `cd extension && VITE_DEMO_MODE=true npm run build`. Load `extension/dist` unpacked; card shows **0.4.0**.
-- [ ] **Google sign-in in the extension only works for an extension ID Supabase knows.** An unpacked extension's ID depends on the folder it's loaded from, so it is different on your laptop. Open `chrome://extensions`, copy the ID, and send it to Rahul to add `https://<ID>.chromiumapp.org/**` in Supabase → Authentication → URL Configuration. (Or demo from Rahul's laptop.)
+- [ ] **Pull and rebuild today:** latest `main` has Esc to minimise, readable replies, the sign-in fix and the first-try win screen. Your extension ID (`nigjnplkkdmihkaalnnklojofohinfea`) is already in Supabase; if you load `extension/dist` from a different folder the ID changes, so send the new one to Rahul.
 - [ ] Signed in to LeetCode, HackerRank and Kalvium in the same Chrome profile.
 - [ ] Rehearse the full path 2–3 times, resetting each time (section 5).
 
@@ -90,7 +90,7 @@ Sign in to https://dojo-coach.netlify.app with your **Kalvium Google account**. 
 3. **Invite list**: paste two or three student emails and Save. "Now only these Google accounts can join with the code, so a leaked code doesn't let strangers in." Point at **Joined / Not joined yet**.
 4. The **member table**: points, solves this week, per-site counts, last active, and the inactive 7+ days flag. "This is the visibility mentors told us they were missing. They see progress, never code or chats."
 5. Optional: **Squads** tab shows the same cohort's leaderboard from a student's side. "Solving on your own scores 3, hints score less."
-> Rehearsal: create the squad beforehand, add your own second Google account to its invite list and join with it, so the member table isn't empty.
+> Your Kalvium account already owns **Squad 101 (demo)**, code `DEMO11`, with 8 members, so the member table is full. Show that one instead of creating a new squad if time is short.
 
 ### E. Tech in one breath (0:20)
 Chrome extension in React + TypeScript (Manifest V3) with one small reader per site; FastAPI backend that calls the model and blocks code in Python, C++, Java and JavaScript, and stores nothing; Supabase for Google sign-in and progress with row-level security; web app on Netlify, redeployed from GitHub on every push. API keys live only on the backend. Hand back to Rahul.

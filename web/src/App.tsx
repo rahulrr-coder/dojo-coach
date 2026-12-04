@@ -51,31 +51,30 @@ function Shell() {
         <div className="top-inner">
           <span className="brand">
             <img src="/favicon.png" alt="" width={28} height={28} />
-            Dojo Coach
+            <span>Dojo Coach</span>
           </span>
           {session && (
-            <nav aria-label="Pages" className="tabs">
+            <nav aria-label="Pages" className="tabs" style={{ '--tab': current === 'profile' ? 1 : 0 } as React.CSSProperties}>
               <button type="button" aria-current={current === 'progress' ? 'page' : undefined} onClick={() => setView('progress')}>
                 Progress
               </button>
               <button type="button" aria-current={current === 'profile' ? 'page' : undefined} onClick={() => setView('profile')}>
                 Profile
               </button>
+              <span className="tab-line" aria-hidden="true" />
             </nav>
           )}
         </div>
       </header>
       <main className="page">
         {session === undefined ? (
-          <p className="muted" aria-live="polite">
+          <p className="faint" aria-live="polite">
             Loading…
           </p>
-        ) : !session ? (
-          <SignIn />
-        ) : current === 'profile' ? (
-          <Profile session={session} />
         ) : (
-          <Progress />
+          <div className="view" key={session ? current : 'signin'}>
+            {!session ? <SignIn /> : current === 'profile' ? <Profile session={session} /> : <Progress />}
+          </div>
         )}
       </main>
     </>

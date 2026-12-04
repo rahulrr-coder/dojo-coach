@@ -86,46 +86,47 @@ export default function Profile({ session }: { session: Session }) {
 
   if (loadError)
     return (
-      <section className="card">
-        <p role="alert" className="error">
+      <section className="empty">
+        <h1>Couldn't load your profile</h1>
+        <p role="alert" className="error" style={{ margin: '12px 0 20px' }}>
           {loadError}
         </p>
-        <button type="button" className="ghost" onClick={() => setAttempt((n) => n + 1)}>
-          Retry
+        <button type="button" className="btn btn-quiet" onClick={() => setAttempt((n) => n + 1)}>
+          Try again
         </button>
       </section>
     );
 
   const busy = !loaded || saving;
+  const pick = skillLevel ? SKILL_LEVELS.indexOf(skillLevel) : 0;
   return (
-    <div aria-busy={!loaded}>
-      <h1>Your profile</h1>
-      <section className="card">
-        <form onSubmit={save} className="form">
-          <label>
-            Email
-            <input type="email" value={session.user.email ?? ''} readOnly />
-          </label>
-          <label>
-            Display name
-            <input
-              type="text"
-              autoComplete="nickname"
-              maxLength={60}
-              required
-              value={loaded ? displayName : ''}
-              placeholder={loaded ? '' : 'Loading…'}
-              onChange={(e) => {
-                setDisplayName(e.target.value);
-                setSaved(false);
-              }}
-              disabled={busy}
-            />
-          </label>
-          <fieldset className="skills" disabled={busy}>
-            <legend>Skill level</legend>
+    <div className="profile" aria-busy={!loaded}>
+      <h1>{loaded && displayName ? displayName : 'Your profile'}</h1>
+      <p className="lede muted">{session.user.email}</p>
+
+      <form onSubmit={save} className="form">
+        <label className="field">
+          Display name
+          <input
+            type="text"
+            autoComplete="nickname"
+            maxLength={60}
+            required
+            value={loaded ? displayName : ''}
+            placeholder={loaded ? '' : 'Loading…'}
+            onChange={(e) => {
+              setDisplayName(e.target.value);
+              setSaved(false);
+            }}
+            disabled={busy}
+          />
+        </label>
+        <fieldset className="skills" disabled={busy}>
+          <legend>How the coach talks to you</legend>
+          <div className="skill-track" data-none={skillLevel === null} style={{ '--pick': pick } as React.CSSProperties}>
+            <span className="skill-thumb" aria-hidden="true" />
             {SKILL_LEVELS.map((level) => (
-              <label key={level} className={`skill${skillLevel === level ? ' on' : ''}`}>
+              <label key={level} className="skill-opt">
                 <input
                   type="radio"
                   name="skill"
@@ -136,71 +137,74 @@ export default function Profile({ session }: { session: Session }) {
                     setSaved(false);
                   }}
                 />
-                <span className="skill-name">{SKILL_LABELS[level]}</span>
-                <span className="skill-blurb muted small">{SKILL_BLURBS[level]}</span>
+                {SKILL_LABELS[level]}
               </label>
             ))}
-          </fieldset>
-          <p className="muted small">The extension uses this skill level the next time you open its panel.</p>
-          {saveError && (
-            <p role="alert" className="error">
-              {saveError}
-            </p>
-          )}
-          <div className="row">
-            <button type="submit" className="primary" disabled={busy}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-            {saved && (
-              <span className="ok" role="status">
-                Saved
-              </span>
-            )}
           </div>
-        </form>
-      </section>
-
-      <section className="card" aria-labelledby="account-title">
-        <h2 id="account-title">Account</h2>
-        <div className="row">
-          <button type="button" className="ghost" onClick={leave}>
+          <p className="skill-blurb" aria-live="polite">
+            {skillLevel ? SKILL_BLURBS[skillLevel] : 'Pick one. The extension uses it the next time you open its panel.'}
+          </p>
+        </fieldset>
+        {saveError && (
+          <p role="alert" className="error">
+            {saveError}
+          </p>
+        )}
+        <div className="actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {saving ? 'Saving…' : 'Save changes'}
+          </button>
+          <button type="button" className="btn-text" onClick={leave} style={{ marginLeft: 'auto' }}>
             Sign out
           </button>
         </div>
+        {saved && (
+          <p className="ok" role="status">
+            Changes saved. The extension picks them up next time you open it.
+          </p>
+        )}
         {signOutError && (
           <p role="alert" className="error">
             {signOutError}
           </p>
         )}
-      </section>
+      </form>
 
-      <section className="card" aria-labelledby="delete-title">
+      <section className="danger-zone" aria-labelledby="delete-title">
         <h2 id="delete-title">Delete my progress</h2>
-        {!confirming ? (
-          <button type="button" className="danger" onClick={() => setConfirming(true)}>
+        <p className="muted small">
+          Removes your solved problems and profile from your account. Your sign-in stays; to delete it too, ask the team.
+        </p>
+        {!confirming && (
+          <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
             Delete my progress
           </button>
-        ) : (
-          <div className="confirm">
-            <p>This removes your solved problems and profile from your account. Your code was never stored. This can't be undone. If the extension is still signed in on any computer, it uploads that computer's solves again the next time you open it, so sign out of the extension first.</p>
-            <div className="row">
-              <button type="button" className="danger" onClick={remove} disabled={deleting}>
-                {deleting ? 'Deleting…' : 'Delete'}
-              </button>
-              <button type="button" className="ghost" onClick={() => setConfirming(false)} disabled={deleting}>
-                Cancel
-              </button>
-            </div>
-          </div>
         )}
+        <div className={`confirm-wrap${confirming ? ' open' : ''}`} aria-hidden={!confirming}>
+          <div>
+            {confirming && (
+              <div className="confirm">
+                <p className="small">
+                  This can't be undone. If the extension is still signed in on any computer, it uploads that computer's solves again
+                  the next time you open it, so sign out of the extension first.
+                </p>
+                <div className="actions">
+                  <button type="button" className="btn btn-danger solid" onClick={remove} disabled={deleting}>
+                    {deleting ? 'Deleting…' : 'Delete my progress'}
+                  </button>
+                  <button type="button" className="btn-text" onClick={() => setConfirming(false)} disabled={deleting}>
+                    Keep it
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
         {deleteMsg && (
-          <p role={deleteMsg.ok ? 'status' : 'alert'} className={deleteMsg.ok ? 'ok' : 'error'}>
-            {deleteMsg.text}
+          <p role={deleteMsg.ok ? 'status' : 'alert'} className={deleteMsg.ok ? 'ok' : 'error'} style={{ marginTop: 16 }}>
+            {deleteMsg.ok ? 'Progress deleted.' : deleteMsg.text}
           </p>
         )}
-        <p className="muted small">
-          This keeps your sign-in account itself. To delete the account completely, ask the team: it can't be done from a browser.
-        </p>
       </section>
     </div>
   );

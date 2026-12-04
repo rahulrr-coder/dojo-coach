@@ -4,7 +4,7 @@ import { signIn, signUp } from '../api';
 type Mode = 'signin' | 'create';
 
 // Email + password, the same Supabase account as the extension. Enter submits the current mode;
-// the second button switches to the other mode (Create account also asks for a display name).
+// the text button switches to the other mode (Create account also asks for a display name).
 export default function SignIn() {
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
@@ -34,49 +34,64 @@ export default function SignIn() {
 
   const creating = mode === 'create';
   return (
-    <section className="card narrow" aria-labelledby="signin-title">
-      <h1 id="signin-title">{creating ? 'Create your account' : 'Sign in'}</h1>
-      <form onSubmit={submit} className="form" noValidate>
-        <label>
-          Email
-          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            autoComplete={creating ? 'new-password' : 'current-password'}
-            minLength={6}
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={busy}
-          />
-        </label>
-        {creating && (
-          <label>
-            Display name
-            <input type="text" autoComplete="nickname" maxLength={60} value={displayName} onChange={(e) => setDisplayName(e.target.value)} disabled={busy} />
+    <section className="signin" aria-labelledby="signin-title">
+      <div className="signin-inner">
+        <h1 id="signin-title">{creating ? 'Start your record' : 'Welcome back'}</h1>
+        <p className="lede muted">
+          {creating ? 'One account for the extension and this page.' : 'Sign in with the account you use in the Dojo Coach extension.'}
+        </p>
+        <form onSubmit={submit} className="form" noValidate>
+          <div className={`reveal${creating ? ' open' : ''}`} aria-hidden={!creating}>
+            <div>
+              <label className="field">
+                Display name
+                <input
+                  type="text"
+                  autoComplete="nickname"
+                  maxLength={60}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  disabled={busy}
+                  tabIndex={creating ? 0 : -1}
+                />
+              </label>
+            </div>
+          </div>
+          <label className="field">
+            Email
+            <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} />
           </label>
-        )}
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        <div className="row">
-          <button type="submit" className="primary" disabled={busy}>
-            {busy ? 'Please wait…' : creating ? 'Create account' : 'Sign in'}
-          </button>
-          <button type="button" className="ghost" onClick={switchMode} disabled={busy}>
-            {creating ? 'I already have an account' : 'Create account'}
-          </button>
+          <label className="field">
+            Password
+            <input
+              type="password"
+              autoComplete={creating ? 'new-password' : 'current-password'}
+              minLength={6}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={busy}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <div className="actions">
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {busy ? (creating ? 'Creating account…' : 'Signing in…') : creating ? 'Create account' : 'Sign in'}
+            </button>
+            <button type="button" className="btn-text" onClick={switchMode} disabled={busy}>
+              {creating ? 'I already have an account' : 'Create an account'}
+            </button>
+          </div>
+        </form>
+        <div className="signin-note small faint">
+          <p>Only your name, skill level and solved problems are stored. Never your code.</p>
+          <p>Forgot your password? Ask the team to reset it.</p>
         </div>
-      </form>
-      <p className="muted small">
-        Same account as the Dojo Coach extension. Only your name, skill level and solved problems are stored. Never your code.
-      </p>
-      <p className="muted small">Forgot it? Ask the team to reset it.</p>
+      </div>
     </section>
   );
 }

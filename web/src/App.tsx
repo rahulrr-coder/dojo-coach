@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 import SignIn from './views/SignIn';
 import Progress from './views/Progress';
 import Profile from './views/Profile';
+import Landing from './views/Landing';
 
 export type View = 'signin' | 'progress' | 'profile';
 
@@ -26,6 +27,8 @@ function Shell() {
   // undefined = the first session read is still pending (no flash of the sign-in screen).
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [view, setView] = useState<View>('progress');
+  // Signed out: the landing page first, the sign-in form after "Sign in".
+  const [outView, setOutView] = useState<'landing' | 'signin'>('landing');
 
   useEffect(() => {
     let live = true;
@@ -34,7 +37,10 @@ function Shell() {
     });
     const { data } = supabase!.auth.onAuthStateChange((_event, next) => {
       setSession(next);
-      if (!next) setView('progress'); // the next sign-in lands on progress again
+      if (!next) {
+        setView('progress'); // the next sign-in lands on progress again
+        setOutView('landing');
+      }
     });
     return () => {
       live = false;
@@ -53,6 +59,11 @@ function Shell() {
             <img src="/favicon.png" alt="" width={28} height={28} />
             <span>Dojo Coach</span>
           </span>
+          {!session && session !== undefined && (
+            <button type="button" className="btn-text top-signin" onClick={() => setOutView(outView === 'signin' ? 'landing' : 'signin')}>
+              {outView === 'signin' ? 'About Dojo Coach' : 'Sign in'}
+            </button>
+          )}
           {session && (
             <nav aria-label="Pages" className="tabs" style={{ '--tab': current === 'profile' ? 1 : 0 } as React.CSSProperties}>
               <button type="button" aria-current={current === 'progress' ? 'page' : undefined} onClick={() => setView('progress')}>
@@ -66,14 +77,29 @@ function Shell() {
           )}
         </div>
       </header>
-      <main className="page">
+      <main className={!session && outView === 'landing' ? 'page page-wide' : 'page'}>
         {session === undefined ? (
           <p className="faint" aria-live="polite">
             Loading…
           </p>
         ) : (
-          <div className="view" key={session ? current : 'signin'}>
-            {!session ? <SignIn /> : current === 'profile' ? <Profile session={session} /> : <Progress />}
+          <div className="view" key={session ? current : outView}>
+            {!session ? (
+              outView === 'landing' ? (
+                <Landing
+                  onSignIn={() => {
+                    setOutView('signin');
+                    window.scrollTo(0, 0);
+                  }}
+                />
+              ) : (
+                <SignIn />
+              )
+            ) : current === 'profile' ? (
+              <Profile session={session} />
+            ) : (
+              <Progress />
+            )}
           </div>
         )}
       </main>

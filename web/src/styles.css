@@ -76,7 +76,7 @@ p { margin: 0; }
 /* ---------- Header ---------- */
 .top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--washi) 86%, transparent); backdrop-filter: blur(10px); }
 .top-inner {
-  max-width: 760px; margin: 0 auto; padding: 14px 20px;
+  max-width: 1080px; margin: 0 auto; padding: 14px 20px;
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; font-stretch: 88%; color: var(--ink); }
@@ -246,6 +246,76 @@ button:disabled { cursor: default; opacity: 0.55; }
 .confirm-wrap.open { grid-template-rows: 1fr; }
 .confirm-wrap > div { overflow: hidden; }
 .confirm { margin-top: 16px; padding: 18px 20px; border-radius: var(--r-md); background: var(--red-wash); display: grid; gap: 16px; }
+
+/* ---------- Landing ---------- */
+.page-wide { max-width: 1080px; }
+.top-signin { font-size: 15px; }
+.landing { padding-top: 8px; }
+.l-hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; min-height: calc(100vh - 180px); padding-bottom: 32px; }
+.l-hero h1 { font-size: clamp(40px, 6.2vw, 68px); line-height: 0.98; font-stretch: 78%; margin-bottom: 22px; }
+.l-lede { font-size: 19px; color: var(--ink-2); max-width: 34em; margin-bottom: 32px; }
+
+.demo { margin: 0; background: var(--paper); border: 1px solid var(--mist); border-radius: 20px; padding: 22px 24px 18px;
+  box-shadow: 0 30px 60px -30px rgb(30 27 51 / 0.35); animation: demo-in 700ms var(--ease) 150ms both; }
+@keyframes demo-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+.demo-head { display: flex; align-items: center; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--mist); }
+.demo-head img { border-radius: 6px; }
+.demo-title { font-weight: 700; font-stretch: 88%; }
+.demo-site { margin-left: auto; font-size: 13px; color: var(--gold-ink); background: var(--gold-wash); padding: 3px 10px; border-radius: 999px; font-weight: 600; }
+.demo-ladder { list-style: none; margin: 16px 0 18px; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; font-size: 11.5px; color: var(--ink-3); }
+.demo-ladder li { display: grid; gap: 6px; }
+.demo-ladder span { height: 5px; border-radius: 3px; background: var(--mist); }
+.demo-ladder li.now { color: var(--ink); font-weight: 650; }
+.demo-ladder li.now span { background: var(--gold); animation: weave 600ms var(--ease) 600ms both; transform-origin: left; }
+.demo-msg { font-size: 17px; line-height: 1.5; min-height: 3em; }
+.caret { display: inline-block; width: 2px; height: 1.05em; background: var(--red); margin-left: 2px; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.demo-move { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: var(--gold-wash); opacity: 0; transform: translateY(6px); transition: opacity 400ms var(--ease), transform 400ms var(--ease); min-height: 84px; }
+.demo-move.on { opacity: 1; transform: none; }
+.demo-move-label { display: block; font-size: 12.5px; font-weight: 700; color: var(--gold-ink); margin-bottom: 4px; }
+.demo-move p { font-weight: 600; }
+.demo-foot { margin-top: 14px; font-size: 13px; color: var(--ink-3); text-align: right; }
+
+.l-section { padding: 72px 0; border-top: 1px solid var(--mist); }
+.l-section h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.1; font-stretch: 82%; margin-bottom: 14px; max-width: 18em; }
+.l-intro { max-width: 40em; font-size: 17px; margin-bottom: 36px; }
+.l-steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; grid-template-columns: repeat(5, 1fr); gap: 28px; }
+.l-steps li { counter-increment: step; display: grid; gap: 6px; align-content: start; }
+.l-steps li::before { content: counter(step); font-weight: 700; font-stretch: 80%; font-size: 15px; color: var(--red); }
+.l-steps b { font-size: 18px; font-stretch: 88%; }
+.l-steps span { color: var(--ink-2); font-size: 15px; }
+.l-install { grid-template-columns: repeat(3, 1fr); }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.88em; background: var(--mist-2); padding: 1px 6px; border-radius: 5px; overflow-wrap: anywhere; }
+.landing a:not(.btn) { color: var(--ink); text-decoration-color: var(--red); text-underline-offset: 3px; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+.l-split { display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: start; }
+.l-split > .muted { font-size: 17px; }
+.l-fail { display: grid; gap: 16px; }
+.l-case { margin: 0; border: 1px solid var(--mist); border-radius: 14px; background: var(--paper); overflow: hidden; }
+.l-case div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--mist); }
+.l-case div:first-child { border-top: 0; }
+.l-case dt { color: var(--ink-3); font-size: 14px; }
+.l-case dd { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+.l-case .bad dd { color: var(--red-ink); }
+.l-reply { font-size: 16px; padding-left: 16px; border-left: 3px solid var(--gold); }
+
+.l-promise { display: grid; grid-template-columns: auto 1fr; gap: 40px; align-items: center; }
+.l-zero { font-size: clamp(120px, 18vw, 220px); line-height: 0.8; font-weight: 800; font-stretch: 75%; color: var(--red); letter-spacing: -0.04em; }
+.l-promise .muted { font-size: 17px; max-width: 36em; }
+.l-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+.l-grid2 .muted { font-size: 17px; }
+.l-levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; color: var(--ink-2); }
+.l-levels b { color: var(--ink); margin-right: 6px; }
+.l-footer { padding: 40px 0 0; border-top: 1px solid var(--mist); }
+
+@media (max-width: 900px) {
+  .l-hero, .l-split, .l-grid2 { grid-template-columns: 1fr; gap: 36px; }
+  .l-hero { min-height: 0; padding-top: 8px; }
+  .l-steps, .l-install { grid-template-columns: 1fr; gap: 20px; }
+  .l-promise { grid-template-columns: 1fr; gap: 8px; }
+  .l-section { padding: 52px 0; }
+}
 
 /* ---------- Small screens ---------- */
 @media (max-width: 560px) {

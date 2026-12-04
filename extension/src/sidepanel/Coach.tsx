@@ -17,6 +17,7 @@ import {
 import { Ladder } from './Ladder';
 import { SKILL_LABELS } from '../shared/profile';
 import type { DojoSnapshot } from '../shared/messages';
+import { ReplyText } from './replyText';
 import {
   buildRequest,
   callCoach,
@@ -497,7 +498,7 @@ function ReplyCard({
           <span className="card-depth">Hint {level}</span>
         )}
       </div>
-      <p className="prewrap">{shown}</p>
+      <ReplyText text={shown} done={done} />
       {done && reply.question && (
         <div className="next-step">
           <span className="next-step-label">Your move</span>

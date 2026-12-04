@@ -80,7 +80,7 @@ export type PageToolbarMessage = { type: 'TOGGLE_OVERLAY' };
 
 // Page -> overlay iframe: keeps the app's view in step with the frame (no student data).
 export const HOST_SOURCE = 'dojo-coach-host';
-export type HostViewMessage = { source: typeof HOST_SOURCE; type: 'VIEW'; view: 'full' | 'closed' };
+export type HostViewMessage = { source: typeof HOST_SOURCE; type: 'VIEW'; view: 'full' | 'closed' | 'pill' };
 
 // Overlay iframe -> background: "which tab am I in?" (an iframe can't ask chrome.tabs itself).
 export type WhoAmIMessage = { type: 'WHO_AM_I' };

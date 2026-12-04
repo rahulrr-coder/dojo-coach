@@ -200,7 +200,7 @@ export function scheduleReposition(): void {
   if (!raf) raf = window.requestAnimationFrame(reposition);
 }
 
-function tellApp(next: 'full' | 'closed'): void {
+function tellApp(next: 'full' | 'closed' | 'pill'): void {
   const msg: HostViewMessage = { source: HOST_SOURCE, type: 'VIEW', view: next };
   iframe?.contentWindow?.postMessage(msg, '*');
 }
@@ -332,7 +332,17 @@ function watchEditor(editor: Element | null): void {
 }
 
 // A left-behind copy removes only what it created, then goes quiet.
+// Esc on the page minimises an open panel, like Esc inside it. Not while typing in the code editor
+// (Esc closes its suggestions there) or in a page field.
+function onPageKey(e: KeyboardEvent): void {
+  if (e.key !== 'Escape' || view !== 'full') return;
+  const t = e.target as Element | null;
+  if (t?.closest?.('.monaco-editor, input, textarea, select, [contenteditable="true"]')) return;
+  tellApp('pill');
+}
+
 function retire(): void {
+  document.removeEventListener?.('keydown', onPageKey, true);
   window.clearInterval(syncTimer);
   destroyOverlay();
 }
@@ -437,6 +447,7 @@ export function initOverlay(getScanInfo: () => ScanInfo): void {
   pageSite = siteForHost(location.hostname) ?? 'dojo';
   skin = skinFor(pageSite);
   document.getElementById(ROOT_ID)?.remove(); // a stale copy left by a reloaded extension
+  document.addEventListener?.('keydown', onPageKey, true);
   syncTimer = window.setInterval(syncOverlay, 500);
   syncOverlay();
 }

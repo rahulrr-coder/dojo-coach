@@ -1770,3 +1770,10 @@ html[data-mode='overlay'] .header {
 }
 .google-btn:hover:not(:disabled) { background: #f6f7f9; }
 .profile-form .or { margin: 4px 0 0; text-align: center; font: 400 12px/1.4 var(--font-body); color: var(--muted); }
+
+/* Coach replies: the finding first, then one short line per sentence, line numbers in red. */
+.reply-text { display: flex; flex-direction: column; gap: 8px; }
+.reply-text p { margin: 0; }
+.reply-lead { font: 600 16px/1.5 var(--font-body); color: var(--fg); }
+.reply-line { font: 400 15px/1.55 var(--font-body); color: var(--muted); padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--fg) 12%, transparent); }
+.line-ref { background: color-mix(in srgb, #EF3837 18%, transparent); color: #FF8A86; font: 600 0.92em/1 var(--font-mono, ui-monospace, monospace); padding: 2px 6px; border-radius: 6px; white-space: nowrap; }

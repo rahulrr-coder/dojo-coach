@@ -60,6 +60,7 @@ export function App() {
     const onHost = (e: MessageEvent) => {
       const d = e.data as Partial<HostViewMessage> | null;
       if (e.source !== window.parent || d?.source !== HOST_SOURCE || d.type !== 'VIEW') return;
+      if (d.view === 'pill') return setView('pill'); // Esc pressed on the page
       setViewState('full'); // opened or closed from outside: always start from the full view
       closedRef.current = d.view === 'closed';
       setOverlayClosed(d.view === 'closed');

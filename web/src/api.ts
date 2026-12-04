@@ -141,3 +141,103 @@ export async function deleteMyProgress(userId: string): Promise<void> {
   const profile = await client().from('profiles').delete().eq('id', userId);
   if (profile.error) throw new Error(friendlyDataError(profile.error.message));
 }
+
+// ---------- Squads and leaderboards ----------
+// Created and joined through database functions (supabase/migrations/20261204_squads.sql). Other
+// students only ever see a display name and scores: never problems, code or emails.
+
+export interface Squad {
+  id: string;
+  name: string;
+  code: string;
+  members: number;
+  mine: boolean; // you created it
+}
+
+export interface BoardRow {
+  rank: number;
+  name: string;
+  points: number;
+  solved: number;
+  unaided: number;
+  isMe: boolean;
+}
+
+// The database raises plain sentences ('Squad not found'); keep those, hide anything technical.
+const SQUAD_MESSAGES = ['Squad not found', 'Squad is full', 'Not a member', 'You can own at most 10 squads'];
+function squadError(message: string): Error {
+  const known = SQUAD_MESSAGES.find((m) => message.includes(m));
+  return new Error(known ?? friendlyDataError(message));
+}
+
+async function rpc(name: string, args?: Record<string, unknown>): Promise<unknown> {
+  const { data, error } = await client().rpc(name, args);
+  if (error) throw squadError(error.message);
+  return data;
+}
+
+export async function createSquad(name: string): Promise<{ id: string; code: string }> {
+  const clean = name.trim();
+  if (clean.length < 2 || clean.length > 40) throw new Error('Squad names are 2 to 40 characters.');
+  const rows = (await rpc('create_squad', { p_name: clean })) as Array<{ id: string; code: string }> | null;
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row) throw new Error('Could not create the squad. Try again.');
+  return { id: row.id, code: row.code };
+}
+
+export async function joinSquad(code: string): Promise<string> {
+  const clean = code.trim();
+  if (!clean) throw new Error('Enter the squad code.');
+  return (await rpc('join_squad', { p_code: clean })) as string;
+}
+
+export async function leaveSquad(squadId: string, userId: string): Promise<void> {
+  const { error } = await client().from('squad_members').delete().eq('squad_id', squadId).eq('user_id', userId);
+  if (error) throw squadError(error.message);
+}
+
+export async function listMySquads(userId: string): Promise<Squad[]> {
+  const { data, error } = await client().from('squads').select('id, name, code, owner, squad_members(count)').order('created_at');
+  if (error) throw squadError(error.message);
+  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => {
+    const count = (r.squad_members as Array<{ count?: unknown }> | undefined)?.[0]?.count;
+    return {
+      id: String(r.id),
+      name: typeof r.name === 'string' ? r.name : 'Squad',
+      code: typeof r.code === 'string' ? r.code : '',
+      members: num(count),
+      mine: r.owner === userId,
+    };
+  });
+}
+
+function mapBoard(data: unknown, withRank: boolean): BoardRow[] {
+  return ((data ?? []) as Array<Record<string, unknown>>).map((r, i) => ({
+    rank: withRank ? num(typeof r.rank === 'string' ? Number(r.rank) : r.rank) : i + 1,
+    name: typeof r.display_name === 'string' && r.display_name ? r.display_name : 'Student',
+    points: num(typeof r.points === 'string' ? Number(r.points) : r.points), // numeric arrives as a string
+    solved: num(r.solved),
+    unaided: num(r.unaided),
+    isMe: r.is_me === true,
+  }));
+}
+
+export async function squadLeaderboard(squadId: string): Promise<BoardRow[]> {
+  return mapBoard(await rpc('squad_leaderboard', { p_squad: squadId }), false);
+}
+
+export async function globalLeaderboard(): Promise<BoardRow[]> {
+  return mapBoard(await rpc('global_leaderboard'), true);
+}
+
+export async function getLeaderboardOptIn(userId: string): Promise<boolean> {
+  const { data, error } = await client().from('profiles').select('leaderboard_opt_in').eq('id', userId).maybeSingle();
+  if (error) throw squadError(error.message);
+  return (data as { leaderboard_opt_in?: unknown } | null)?.leaderboard_opt_in === true;
+}
+
+export async function setLeaderboardOptIn(userId: string, optIn: boolean): Promise<void> {
+  const { data, error } = await client().from('profiles').update({ leaderboard_opt_in: optIn }).eq('id', userId).select('id');
+  if (error) throw squadError(error.message);
+  if (!data || data.length === 0) throw new Error('Save your display name on the Profile page first.');
+}

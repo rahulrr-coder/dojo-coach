@@ -63,8 +63,8 @@ Mark each ✅ / ❌ with a note. "Expected" is what the student should see.
 | # | Scenario | Steps | Expected |
 |---|---|---|---|
 | W1 | Your turn | After an answer click "I'll fix it myself" | Pill at the editor's bottom-right; editor fully usable |
-| W2 | Auto-reopen on fail | From the pill, run tests still failing | Panel reopens on the fresh-failure state |
-| W3 | Auto-reopen on pass | From the pill, fix and run | Win screen: real score, sparks, real hints/runs counts, "0 lines from the coach", a sensible skill line |
+| W2 | No auto-reopen on fail | From the pill, run tests still failing | Pill/icon pulses "Stuck? I can help."; the panel opens only when you click it |
+| W3 | No auto-reopen on pass | From the pill, fix and run | Pill stays put; click it to see the win screen: real score, sparks, real hints/runs counts, "0 lines from the coach", a sensible skill line |
 | W4 | Solved with no hints | Solve a fresh challenge without asking | "Solved without a single hint." |
 | W5 | Cold re-solve (demo mode) | Solve using level-2 help, wait 2 min, reopen | Re-solve banner; coach locked; pass alone → comparison card |
 | W6 | Conversation survives | Switch tabs / close and reopen overlay / reload page | Thread, level and draft are restored |
@@ -134,4 +134,20 @@ It prints one table: site, practice page?, challenge id and title, statement len
 - First open: the skill picker appears once. Pick Beginner: replies are in plain words with small examples. Change it to Advanced in the profile: replies get short.
 - Ladder: reply to "understand" in your own words: the bar moves to brute force with a toast. "Bigger hint" stays in the same phase. A vague reply does not advance it. Debug mode ("Why did it fail?") still shows three dots.
 - Profile: solved counts per platform go up after a solve; sign out and in keeps the profile on this device.
-- Demo skin switcher (demo build): cycles Dojo, LeetCode and HackerRank live: panel, icon and the next scan change; a reload keeps the choice.
+- Skins: the panel and icon always use the current site's skin (Dojo, LeetCode or HackerRank). There is no manual switcher (removed in P4).
+
+## 8. Polish checks (P1–P3), per site
+
+Found in the 4 Dec live test and fixed in `fix/polish`. Run these on all three sites: a Dojo workout, LeetCode "Two Sum" and HackerRank "Simple Array Sum" (Python 3). Build with `VITE_DEMO_MODE=true`, reload the extension and the tab, and use the probe after each check (`window.postMessage({ source: 'dojo-coach-probe' }, '*')`). Clear the problem's coach state first (panel → "Start this problem over") so try-first and the first-open sweep play again.
+
+| # | Check | Steps | Expected | Dojo | LeetCode | HackerRank |
+|---|---|---|---|---|---|---|
+| P1a | Code reaches the coach | Open the problem and change the starter code | Probe shows more than 0 code lines and the right language, not an empty or plaintext model | ☐ | ☐ | ☐ |
+| P1b | Run state after Run Code | Run once with a wrong answer | Probe shows a test result and a finished run state; the "run your code" step ticks | ☐ | ☐ | ☐ |
+| P1c | Try-first unlock | Edit and Run Code (run again with the same score) | Both "Write your own code" and "Run tests" tick; "Stuck? I can help." appears; Start over locks it again | ☐ | ☐ | ☐ |
+| P2 | Scan on first open | Start over, then click the icon once | Full sweep and brackets on problem, code and tests, then the panel opens; the next open skips the sweep | ☐ | ☐ | ☐ |
+| P3a | No auto-open on a fail | Minimise to the pill, then run code that still fails | The pill/icon pulses "Stuck? I can help."; the full panel does **not** open by itself | ☐ | ☐ | ☐ |
+| P3b | Only the student opens it | Click the pill/icon, leave the panel open, cause another failed run | The panel opens on the click and stays open (no auto-minimise) until you minimise it | ☐ | ☐ | ☐ |
+
+- P1 was the HackerRank blocker: its page has more than one Monaco model, so the MAIN-world script could read an empty/plaintext one, and the result wording ("Congratulations" without "!", "Accepted", "Evaluating") was not all recognised. The probe showing the wrong/empty model, or no verdict after Run Code, means the adapter needs another selector fix.
+- Where an adapter cannot detect runs (section 7), try-first opens as soon as the code differs from the starter; P1b/P1c still require the probe to show the verdict.

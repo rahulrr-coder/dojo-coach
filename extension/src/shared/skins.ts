@@ -6,8 +6,7 @@
 // In the panel `--red` means "accent" (the main button, the mark) and `--gold` means "second"
 // (progress, "your move", brackets); the names stayed so the stylesheet didn't have to be rewritten.
 
-import type { Site } from './site';
-import { isSite, SITE_LABELS } from './site';
+import { isSite, type Site } from './site';
 
 export type ScanVariant = 'sweep' | 'drop' | 'pulse';
 
@@ -46,7 +45,7 @@ export const SKINS: Record<Site, Skin> = {
     accentText: '#FFB84D',
     onAccent: '#1A1A1A',
     second: '#2CBB5D',
-    scan: 'drop',
+    scan: 'sweep',
     logPrompt: 'leet-coach',
   },
   hackerrank: {
@@ -58,31 +57,14 @@ export const SKINS: Record<Site, Skin> = {
     accentText: '#5BF29A',
     onAccent: '#0E141E',
     second: '#39C6FF',
-    scan: 'pulse',
+    scan: 'sweep',
     logPrompt: 'hr-coach',
   },
 };
 
-// Demo mode (VITE_DEMO_MODE=true) can force a skin on any page, for the pitch. It changes looks only.
-export const SKIN_OVERRIDE_KEY = 'dc:skinOverride';
-export type SkinOverride = Site | null; // null = Auto (follow the page)
-
-export const isSkinOverride = (x: unknown): x is Site => isSite(x);
-
-export function skinFor(site: Site, override?: SkinOverride | string | null): Skin {
-  return SKINS[isSkinOverride(override) ? override : site];
+export function skinFor(site: Site): Skin {
+  return SKINS[site];
 }
-
-// The chip's next state: Dojo -> LeetCode -> HackerRank -> Auto -> Dojo ...
-export function nextOverride(current: SkinOverride): SkinOverride {
-  if (current === null) return 'dojo';
-  if (current === 'dojo') return 'leetcode';
-  if (current === 'leetcode') return 'hackerrank';
-  return null;
-}
-
-// "Skin: Dojo", "Skin: Auto".
-export const overrideLabel = (override: SkinOverride) => `Skin: ${override ? SITE_LABELS[override] : 'Auto'}`;
 
 // The CSS custom properties a skin sets (on <html> in the panel, on the host in the overlay's shadow root).
 export function panelVars(skin: Skin): Record<string, string> {
@@ -118,5 +100,5 @@ export function contrast(a: string, b: string): number {
 // The site the panel/overlay is for: ?site=leetcode in the iframe URL (set by overlay.ts), else Dojo.
 export function siteFromQuery(search: string): Site {
   const v = new URLSearchParams(search).get('site');
-  return isSkinOverride(v) ? v : 'dojo';
+  return isSite(v) ? v : 'dojo';
 }

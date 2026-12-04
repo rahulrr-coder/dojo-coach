@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { BUILD_ID, BUILD_LABEL } from '../shared/build';
 import { Coach } from './Coach';
 import { WinCard } from './WinCard';
-import { failureSignature } from '../shared/nextStep';
 import { allPassed, showWin } from '../shared/skill';
 import { DEFAULT_DEMO_MODE, firstDelay, timeUntil } from '../shared/resolve';
 import { useChallengeMemory } from './useMemory';
@@ -22,8 +21,8 @@ import { useProfile, useSession } from './useProfile';
 import { SkillPicker } from './SkillPicker';
 import { Profile } from './Profile';
 import { Mark } from './Mark';
-import { SkinContext, useApplySkin, writeSkinOverride } from './useSkin';
-import { nextOverride, overrideLabel, type Skin, type SkinOverride } from '../shared/skins';
+import { SkinContext, useApplySkin } from './useSkin';
+import type { Skin } from '../shared/skins';
 import { StartOver } from './StartOver';
 import './styles.css';
 
@@ -45,23 +44,14 @@ export function App() {
   const [screen, setScreen] = useState<'coach' | 'profile'>('coach');
   const [profile, updateProfile] = useProfile();
   const session = useSession();
-  // One theme per site, picked from the page (the demo switcher can override it).
-  const { skin, override } = useApplySkin(snapshot?.site);
-  const sig = snapshot ? failureSignature(snapshot) : '';
-  const pillSig = useRef('');
+  // One theme per site, picked from the page automatically.
+  const skin = useApplySkin(snapshot?.site);
   const mainRef = useRef<HTMLElement | null>(null);
   const closedRef = useRef(false); // set synchronously, so a late size report can't reopen a closed frame
 
   const setView = (next: 'full' | 'pill') => {
-    if (next === 'pill') pillSig.current = sig; // a new run after this moment reopens the panel
     setViewState(next);
     sendLayout(next);
-  };
-  const close = () => {
-    closedRef.current = true;
-    setViewState('full');
-    setOverlayClosed(true);
-    sendLayout('closed');
   };
 
   // Overlay only: the page tells us when it opens or closes the frame, and Esc minimises.
@@ -126,14 +116,6 @@ export function App() {
   useEffect(() => {
     if (session && profile) void syncProfile(profile);
   }, [profile?.skillLevel, profile?.displayName]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // While the student fixes their code, a new test run brings the panel back by itself.
-  useEffect(() => {
-    if (view === 'pill' && sig !== pillSig.current) {
-      setViewState('full');
-      sendLayout('full');
-    }
-  }, [view, sig]);
 
   useEffect(() => {
     // Ask the active tab's content script for its current state.
@@ -223,12 +205,10 @@ export function App() {
       <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null}
         profile={profile}
         skin={skin}
-        override={override}
         onProfile={() => setScreen((s) => (s === 'profile' ? 'coach' : 'profile'))}
         onMinimise={() => setView('pill')}
         wide={wide}
         onToggleWide={() => setWide((w) => !w)}
-        onClose={close}
       />
       {profile && !profile.skillLevel && <SkillPicker onPick={(skillLevel) => void updateProfile({ skillLevel })} />}
       {profile && profile.skillLevel && screen === 'profile' && (
@@ -290,13 +270,10 @@ export function App() {
 
 function Header({
   snapshot,
-  memory,
   profile,
   skin,
-  override,
   onProfile,
   onMinimise,
-  onClose,
   wide,
   onToggleWide,
 }: {
@@ -304,10 +281,8 @@ function Header({
   memory: ChallengeMemory | null;
   profile: ProfileData | null;
   skin: Skin;
-  override: SkinOverride;
   onProfile: () => void;
   onMinimise: () => void;
-  onClose: () => void;
   wide: boolean;
   onToggleWide: () => void;
 }) {
@@ -322,16 +297,6 @@ function Header({
           {skin.name}
         </h1>
         <div className="header-status">
-          {DEFAULT_DEMO_MODE && (
-            <button
-              type="button"
-              className="skin-chip"
-              title="Demo: cycle the skin (Dojo, LeetCode, HackerRank, Auto)"
-              onClick={() => void writeSkinOverride(nextOverride(override))}
-            >
-              {overrideLabel(override)} ▾
-            </button>
-          )}
           {snapshot && <TestChip snapshot={snapshot} />}
           <button
             type="button"
@@ -365,9 +330,6 @@ function Header({
               </button>
               <button type="button" className="win-btn" aria-label="Minimise" title="Minimise" onClick={onMinimise}>
                 –
-              </button>
-              <button type="button" className="win-btn" aria-label="Close" title="Close" onClick={onClose}>
-                ×
               </button>
             </>
           )}

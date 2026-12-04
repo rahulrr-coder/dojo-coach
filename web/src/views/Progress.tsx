@@ -102,7 +102,7 @@ export default function Progress() {
     );
 
   return (
-    <div>
+    <div className="progress-layout">
       <section className="hero" aria-labelledby="progress-title">
         <h1 id="progress-title">
           <span className="num">{total}</span> {summary.total === 1 ? 'problem' : 'problems'} solved
@@ -130,7 +130,7 @@ export default function Progress() {
         </div>
       </section>
 
-      <section className="section" aria-labelledby="lang-title">
+      <section className="section progress-langs" aria-labelledby="lang-title">
         <div className="section-head">
           <h2 id="lang-title">By language</h2>
         </div>
@@ -154,7 +154,7 @@ export default function Progress() {
         </ul>
       </section>
 
-      <section className="section" aria-labelledby="recent-title">
+      <section className="section progress-recent" aria-labelledby="recent-title">
         <div className="section-head">
           <h2 id="recent-title">Recent solves</h2>
         </div>

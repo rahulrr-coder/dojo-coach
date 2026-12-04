@@ -1,62 +1,73 @@
 # Dojo Coach
 
-**Team Fable · Kalvium SolveX 2026**
+**A coding coach that never writes your code.** It sits beside the editor on Kalvium's Dojo, LeetCode and HackerRank, reads the problem and your failing test, and asks the one question that gets you moving.
 
-A browser extension that coaches students on coding problems without ever giving them the code. Built for Kalvium's Dojo, and now also on **LeetCode** and **HackerRank**, with a skin for each site.
+Team Fable (Rahul R R and Vishal M) · Kalvium SolveX 2026 · Web app: **[dojo-coach.netlify.app](https://dojo-coach.netlify.app)**
+
+![Dojo Coach web app landing page](docs/screenshots/web-landing.png)
+
+## Screenshots
+
+### Extension
+
+| Coaching on a failing run (LeetCode) | Solved screen (HackerRank) |
+|---|---|
+| ![LeetCode Coach explaining a wrong answer and asking the student a question](docs/screenshots/leetcode-coach.png) | ![HackerRank Coach win screen: 1/1, hints used, runs, 0 lines from the coach](docs/screenshots/hackerrank-solved.png) |
+| The coach names what it saw on the failing test. "Your move" holds the question, and **I'll fix it myself** hands the editor back. | Score, runs, time to solve and **0 lines of code from the coach**. Each site has its own skin. |
+
+### Web app ([dojo-coach.netlify.app](https://dojo-coach.netlify.app))
+
+![Progress: problems solved, belt of solves on your own vs with hints, counts per site, by-language stats and recent solves](docs/screenshots/web-progress.png)
+
+| Squad leaderboard | Kalvium mentor dashboard |
+|---|---|
+| ![Squad leaderboard with points, solved and solved on your own per member](docs/screenshots/web-squad-leaderboard.png) | ![Mentor view of a cohort squad: points, this week, solved, on your own, per-site counts, last active and an inactive 7+ days flag](docs/screenshots/web-mentor-dashboard.png) |
+| Join with a 6-letter code. Points reward solving on your own (3) over hints (2, 1, 0.5). | Kalvium Google accounts see their cohort: solves per site, last active, and who has gone quiet for 7+ days. Never code or chats. |
+
+*Squad and mentor screenshots use demo students.*
 
 ## The problem
 
-Students get stuck on Dojo problems. They don't know how to start, and failed tests don't tell them why. Dojo's built-in hints are the same for everyone, so many students paste the problem into ChatGPT and copy the solution, which teaches them nothing.
+Students get stuck on DSA problems. They don't know how to start, and a failed test doesn't tell them why. Dojo's built-in hints are the same for everyone, so many students paste the problem into ChatGPT and copy the answer, which teaches them nothing. Dojo belts gate placements, so that habit costs them later.
 
-## Our solution
+## What it does
 
-Dojo Coach sits next to the Dojo editor. It reads the problem, the student's code and their test results, then guides them step by step:
-
-- **Understands the challenge:** reads the problem, constraints, examples, the student's code and the latest test result automatically. No copy-pasting into a chatbot.
-- **Thinking ladder:** in start mode the coach walks the student through five phases in order: *understand → brute force → optimise → plan → build*. It asks for the brute force first and celebrates it before talking about anything faster. A phase opens only when the student has shown the previous one in their own words. "Bigger hint" goes deeper inside the current phase (levels 1 to 3) and never jumps ahead. A small 5-step bar shows where they are. "Why did it fail?" keeps its own 3 levels.
-- **Skill level:** the student picks Beginner, Intermediate or Advanced on first open (changeable in the profile). It changes how the coach talks (plain words and small steps for Beginner, short replies for Advanced), never what it gives away. It never writes code at any level. A proven problem-solving method (UMPIRE) guides each hint behind the scenes, without lecturing the student about it.
-- **Three sites, one coach:** Dojo, LeetCode (`leetcode.com/problems/*`) and HackerRank (`hackerrank.com/challenges/*/problem`). Each site is a small adapter that fills the same snapshot, so the panel, memory, coaching and backend don't care which site it is. Each site gets its own skin (palette, icon, scan, name: Dojo Coach, LeetCode Coach, HackerRank Coach; no site logos). Only practice pages are touched: tests, contests and assessments are left completely alone.
-- **Profile:** display name, skill level, sign in / sign out and problems solved per platform.
-- **Helps with the language:** a student who knows the logic but can't write it in Python, C++, Java or JavaScript gets the right construct named and explained in words, never the line itself.
-- **Explains failures:** sorts each failure into syntax, runtime, logic, edge case, efficiency, constraint violation or unknown, and says what it actually saw versus what it suspects.
-- **Remembers attempts and the conversation:** keeps each attempt and the coach conversation on the student's own computer, so it builds on earlier hints and the chat is still there after switching tabs or sites.
-- **Teach me in my own AI:** a button copies a tutoring prompt (one question at a time, never code, even if asked) to paste into ChatGPT, Gemini, Claude or any assistant. No backend call and no key needed.
-- **Cold re-solve:** problems a student needed real help with come back 48 hours later with the coach switched off, to show whether they learned the pattern.
+- **Try it first.** Help stays off until you've written your own code and run it. When a run fails, a small "Stuck? I can help." popup appears on the editor.
+- **Thinking ladder.** In start mode the coach walks you through five steps in order: *understand → brute force → optimise → plan → build*. A step opens only when you've explained the previous one in your own words. "Bigger hint" appears only after you reply, goes deeper inside the current step and never skips ahead.
+- **Why did it fail?** It reads the real failing test (input, expected output, your output, the compiler message). Each finding is marked *observed* (seen on the page) or *likely* (a guess), and it never claims to know hidden tests. The finding comes first, one sentence per line, with `line N` highlighted in red.
+- **Never writes code.** The backend checks every reply for code in Python, C++, Java and JavaScript. If it finds any, it asks the model again, and after a second failure you get a question instead.
+- **Talks at your level.** Beginner, Intermediate or Advanced changes how the coach talks, never what it gives away. A student who knows the logic but not the syntax gets the construct named and explained in words.
+- **Three sites, one coach.** Dojo, LeetCode (`/problems/*`) and HackerRank (`/challenges/*/problem`), each with its own colours (Dojo red, LeetCode yellow, HackerRank green) and no site logos. Tests, contests, assessments and the Dojo belt test are left completely alone.
+- **Remembers you.** Attempts and the conversation stay on your computer, so hints build on each other and nothing repeats after switching tabs.
+- **Copy prompt for another AI.** Copies a no-code tutoring prompt to paste into ChatGPT, Gemini or Claude, so even your other AI coaches instead of solving.
+- **Cold re-solve (Dojo).** Problems you needed real help with come back 48 hours later with the coach switched off.
+- **Accounts and the web app.** Sign in with Google or email to keep your solves across computers, then see your belt, stats by site and language, squads and leaderboards at [dojo-coach.netlify.app](https://dojo-coach.netlify.app). Kalvium mentors get a dashboard for their cohort squads.
 
 ## How it works
 
-Dojo Coach is Dojo's **support wheels**: it shows up right inside the workout, reads the page itself, points at the spot without ever writing code, steps back so the student writes the fix, and is built to come off (the cold re-solve proves it did).
+1. **Icon.** On a practice page a small icon sits at the editor's top-right corner. The Chrome toolbar icon toggles the same panel.
+2. **Scan.** The first open plays a short scan in the site's colour that locks onto the problem, your code and the test result.
+3. **Panel.** One main action: **Why did it fail?** after a failing run, otherwise **Get a hint**. While it thinks, a log lists real facts the extension already has (never the model's reasoning).
+4. **Your move.** The reply types out with a question for you. Reply, ask for a bigger hint, or tap **I'll fix it myself**.
+5. **Your turn.** The panel shrinks to a pill so the editor is fully yours. **Esc** does the same. The pill pulses when the next run lands.
+6. **Solved.** A win screen with the real score, hints, runs, time to solve and the skill you practised. Signed in, the solve syncs to your account.
 
-1. **Icon.** On any practice page (a Dojo workout, a LeetCode problem, a HackerRank challenge) a small icon appears at the top-right corner of the editor. No toolbar or menu needed. **Try it first:** help stays off until the student has written their own code and run the tests with it; when that run fails, a "Stuck? I can help." popup appears.
-2. **Sweep.** The first click on a challenge plays a short scan: a grid, a sweeping band and corner brackets lock onto the problem, your code and the test result, with a small log of what was read. Later opens skip it.
-3. **Panel.** A frosted panel grows out of the icon. One main action: "Why did it fail?" after a fresh failing run, otherwise "Get a hint".
-4. **Thinking.** While the coach works, a terminal-style log lists real facts the extension already has (the compiler line, the failing case, earlier hints). It never shows the model's reasoning.
-5. **Answer.** The reply types out, with a gold "YOUR MOVE" box holding the question. The student can reply, ask for a bigger hint, or tap **"I'll fix it myself"**.
-6. **Your turn.** The panel shrinks into a small pill at the editor's corner. The editor stays fully usable. When the next test run lands, the panel reopens by itself.
-7. **Solved.** A win screen with the real score, hints used, runs, "0 lines from the coach", the skill the student practised, and the cold re-solve note.
-
-The Chrome **toolbar icon** toggles the same overlay. The Chrome **side panel** still works as a fallback and renders the same app.
+On HackerRank the coach can't read the editor (HackerRank blocks extensions from it), so it unlocks after your first run and coaches from the problem and the test output.
 
 ```text
-Dojo page (problem, Monaco editor, test results)
+Practice page (problem, editor, test results)
+        │  content scripts, one adapter per site
+        ▼
+Extension panel ── chrome.storage.local (code, threads, attempts)
+        │                    └── Supabase (profile + solve records only, RLS)
+        ▼
+Backend (FastAPI: prompts + no-code guard, stores nothing)
         │
         ▼
-Extension (content scripts → in-page overlay / side panel → local storage)
-        │
-        ▼
-Backend (FastAPI: coaching prompts + no-code guard)
-        │
-        ▼
-Hosted LLM
+Hosted LLM                       Web app (Netlify) ── Supabase
 ```
 
-Student code and history stay in the browser's local storage. The backend forwards requests to the model and filters replies, and stores nothing. A **local backend is enough for SolveX**: no deployment is needed (the organisers accepted a local demo).
-
-## Screenshot
-
-![Dojo Coach side panel on a failing run](docs/screenshot.png)
-
-*The side panel on a failing run: header with challenge, language and test chip, then the coach. (The coach replies in this picture are sample text.)*
+A local backend is enough for the SolveX demo.
 
 ## Run it
 
@@ -84,10 +95,10 @@ npm run build      # outputs extension/dist
 
 1. Use a Chrome profile that is **not** managed by Kalvium. Managed profiles block unpacked extensions.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `extension/dist`.
-3. Open a coding workout at `https://kalvium.community/dojo/workout/...` (reload the tab if it was already open).
-4. Click the Dojo Coach icon at the editor's top-right corner (or the toolbar icon, pinned from the puzzle-piece menu) to open the overlay. The side panel is also available from Chrome's side-panel menu.
+3. Open a practice page (a Dojo workout, a LeetCode problem or a HackerRank challenge; reload the tab if it was already open).
+4. Click the coach icon at the editor's top-right corner (or the toolbar icon, pinned from the puzzle-piece menu) to open the overlay. The side panel is also available from Chrome's side-panel menu.
 
-After changing code, run `npm run build` again, click the reload icon on the extension card, then reload the Dojo tab. The extension only runs on coding workouts, never on the belt test.
+After changing code, run `npm run build` again, click the reload icon on the extension card, then reload the problem tab. The extension only runs on practice pages, never on tests, contests or the belt test.
 
 Build options (environment variables for `npm run build`):
 
@@ -113,7 +124,7 @@ A small website, in `web/`, where a student signs in with the **same account the
 - **Progress:** problems solved on Dojo, LeetCode and HackerRank; a by-language table (solved, solved on your own, hints per problem, deepest hint level on average); recent solves, newest first, with site and language filters.
 - **Profile:** display name and skill level (Beginner / Intermediate / Advanced). The extension uses the new skill level the next time its panel opens.
 - **Delete my progress** removes your solved rows and profile row. Your sign-in account stays (deleting it needs a key that never goes in a browser): ask the team for a full account deletion.
-- **Sign in / Create account / Sign out** with email and password. Password reset by email is not built yet: ask the team.
+- **Sign in** with Google or with email and password, the same account as the extension. Password reset by email is not built yet: ask the team.
 
 Run it:
 
@@ -151,7 +162,7 @@ Mentors can also add an optional **invite list** to a squad (student emails, one
 
 - Code, test results and attempt history live in `chrome.storage.local` in the student's browser.
 - Each coaching request sends the current challenge text, code, latest test result and a short history summary to the backend, which forwards it to the model. The backend stores nothing and does not log student code.
-- **Accounts (v3):** with the two Supabase variables set, students sign in with email + password, and only this leaves the browser: the profile (display name, skill level) and, per solved problem, the site, problem id, title, when it was solved, the language, how many hints and the deepest hint level used, whether it was solved without hints, the number of runs and the time to solve. Never code, hints' text, coach replies, threads or attempt history. Row-level security means a student can only read and write their own rows. `toSyncable` and `toSyncableProfile` in `extension/src/shared/auth.ts` are the only way data reaches Supabase, and Supabase is loaded only by the panel, never by the content scripts on the coding page. Sync failures (offline) are logged and never stop coaching. Without the variables, sign-in is a local stub and nothing leaves the browser.
+- **Accounts:** with the two Supabase variables set, students sign in with Google or email + password, and only this leaves the browser: the profile (display name, skill level) and, per solved problem, the site, problem id, title, when it was solved, the language, how many hints and the deepest hint level used, whether it was solved without hints, the number of runs and the time to solve. Never code, hints' text, coach replies, threads or attempt history. Row-level security means a student can only read and write their own rows. `toSyncable` and `toSyncableProfile` in `extension/src/shared/auth.ts` are the only way data reaches Supabase, and Supabase is loaded only by the panel, never by the content scripts on the coding page. Sync failures (offline) are logged and never stop coaching. Without the variables, sign-in is a local stub and nothing leaves the browser.
 - There are no API keys in the extension. All model calls go through the backend.
 - **Copy prompt for my AI** puts a teaching prompt on the clipboard (problem, your code, latest test result, hints seen). Nothing is sent anywhere by the extension: you choose whether to paste it into another assistant, and that assistant's own privacy rules then apply.
 
@@ -196,4 +207,4 @@ The free tier sleeps after a while with no traffic, and the first request then t
 
 ## Team
 
-Team Fable: Vishal (`extension/`) and Rahul (`backend/`).
+Team Fable: Vishal M (`extension/`) and Rahul R R (`backend/`), for Kalvium SolveX 2026.

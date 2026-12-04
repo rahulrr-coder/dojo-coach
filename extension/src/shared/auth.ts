@@ -100,8 +100,10 @@ function readSession(value: unknown): Session | null {
 
 function fromSupabase(s: SupabaseSession | null): Session | null {
   if (!s?.user) return null;
-  const name = s.user.user_metadata?.display_name;
-  return { userId: s.user.id, email: s.user.email ?? '', displayName: typeof name === 'string' ? name : '' };
+  const meta = s.user.user_metadata ?? {};
+  // Email sign-up stores display_name; Google gives full_name / name.
+  const name = [meta.display_name, meta.full_name, meta.name].find((v) => typeof v === 'string' && v.trim());
+  return { userId: s.user.id, email: s.user.email ?? '', displayName: typeof name === 'string' ? name.trim().slice(0, 60) : '' };
 }
 
 export async function getSession(): Promise<Session | null> {
@@ -130,6 +132,31 @@ export async function signIn(email: string, password: string, displayName: strin
   const session: Session = { userId: `local:${clean.toLowerCase()}`, email: clean, displayName: displayName.trim().slice(0, 60) };
   await chrome.storage.local.set({ [SESSION_KEY]: session });
   return session;
+}
+
+// Supabase only: Google, through Chrome's own sign-in window (a panel can't follow a redirect).
+// Supabase returns to https://<extension-id>.chromiumapp.org/ with a one-time code (PKCE), which is
+// swapped for a session here. That URL must be in Supabase's redirect allow-list.
+export async function signInWithGoogle(): Promise<Session> {
+  if (!supabase) throw new Error('Google sign-in needs the Supabase build.');
+  const redirectTo = chrome.identity.getRedirectURL();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
+  });
+  if (error || !data.url) throw new Error('Could not start Google sign-in. Try again.');
+  let returned: string | undefined;
+  try {
+    returned = await chrome.identity.launchWebAuthFlow({ url: data.url, interactive: true });
+  } catch {
+    throw new Error('Google sign-in was closed before it finished.');
+  }
+  const back = new URL(returned ?? '');
+  const code = back.searchParams.get('code');
+  if (!code) throw new Error(back.searchParams.get('error_description') || 'Google sign-in did not finish. Try again.');
+  const swap = await supabase.auth.exchangeCodeForSession(code);
+  if (swap.error || !swap.data.session) throw new Error(friendlyAuthError(swap.error?.message ?? ''));
+  return fromSupabase(swap.data.session)!;
 }
 
 // Supabase only: a new account (email confirmation is off, so it signs in at once).

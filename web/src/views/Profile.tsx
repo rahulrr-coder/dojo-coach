@@ -5,8 +5,9 @@ import { SKILL_BLURBS, SKILL_LABELS, SKILL_LEVELS, type SkillLevel } from '../li
 
 // profiles.display_name, else the auth user's metadata, else the part of the email before '@'.
 function fallbackName(session: Session): string {
-  const meta = session.user.user_metadata?.display_name;
-  if (typeof meta === 'string' && meta.trim()) return meta.trim();
+  const m = session.user.user_metadata ?? {};
+  const meta = [m.display_name, m.full_name, m.name].find((v) => typeof v === 'string' && v.trim());
+  if (typeof meta === 'string') return meta.trim();
   return (session.user.email ?? '').split('@')[0];
 }
 

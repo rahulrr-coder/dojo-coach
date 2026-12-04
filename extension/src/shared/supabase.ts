@@ -17,6 +17,6 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase: SupabaseClient | null =
   url && anonKey
     ? createClient(url, anonKey, {
-        auth: { storage: chromeStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+        auth: { storage: chromeStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' },
       })
     : null;

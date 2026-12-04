@@ -13,7 +13,8 @@
     "sidePanel",
     "scripting",
     "storage",
-    "clipboardWrite"
+    "clipboardWrite",
+    "identity"
   ],
   "host_permissions": [
     "https://kalvium.community/*",

@@ -69,6 +69,17 @@ export async function signUp(email: string, password: string, displayName: strin
   return data.session;
 }
 
+// Google: Supabase sends the browser to Google and back to this page with a one-time code, which
+// the client swaps for a session on load (detectSessionInUrl). This page's URL must be in Supabase's
+// redirect allow-list.
+export async function signInWithGoogle(): Promise<void> {
+  const { error } = await client().auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } },
+  });
+  if (error) throw new Error('Could not start Google sign-in. Try again.');
+}
+
 export async function signOut(): Promise<void> {
   const { error } = await client().auth.signOut();
   if (error) throw new Error(friendlyAuthError(error.message));

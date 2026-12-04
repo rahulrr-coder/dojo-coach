@@ -288,3 +288,14 @@ A small chip in the panel header: "Skin: Dojo ▾" cycling Dojo → LeetCode →
 3. Open the same idea on LeetCode: the coach is now LeetCode Coach (orange, drop scan). Then HackerRank (green, pulse).
 4. Profile: solved per platform, sign out / in.
 5. Close on the pitch line: support wheels that come off.
+
+## What was verified (filled in by the agent that built v3, 4 Dec)
+
+**Automated:** backend pytest 81 → 129; extension vitest 119 → 240; `npm run build` clean (normal and `VITE_DEMO_MODE=true`).
+
+**Chromium with the real built extension, on hand-made mock pages** (proves the wiring only; none of this touched the live sites):
+- Dojo page: snapshot identical to before v3 except the new `site`, `languageSupported` and `dojo:` key prefix; skins and the skin override re-colour the icon, panel and scan live; ladder, skill picker, profile and the unsupported-language note work in the panel.
+- LeetCode and HackerRank mock pages: the content script finds the page, the snapshot carries the site-prefixed key, title, statement sections, test result and language, an unsupported editor language is flagged, and the LeetCode drop scan and HackerRank pulse scan draw.
+- `/contest/*` (LeetCode), `/contests/*` and `/test/*` (HackerRank): no snapshot, no overlay host, no probe output.
+
+**NOT verified (needs the live sites, morning step 2):** every selector in `LEETCODE_SELECTORS` and `HACKERRANK_SELECTORS`, how each site words its verdicts, whether LeetCode's and HackerRank's Monaco exposes `window.monaco` and `getEditors()` the way the MAIN-world script assumes, the language picker text, the hint toggles on LeetCode, and whether either site's CSP blocks the overlay iframe. The Supabase swap (step 3) is not started: `auth.ts` is a local stub.

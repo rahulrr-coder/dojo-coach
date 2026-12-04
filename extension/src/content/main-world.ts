@@ -2,15 +2,26 @@
 // which the isolated content script cannot. It only reads the editor; it never
 // writes to it. Code is sent to the isolated script with window.postMessage.
 //
-// It reads the editor only on /dojo/workout pages. Anywhere else (the belt test
-// in particular) the poller is stopped and only the URL path is watched.
+// It reads the editor only on practice pages of the supported sites (Dojo workouts, LeetCode
+// /problems/*, HackerRank /challenges/*/problem). Anywhere else (the Dojo belt test, contests,
+// assessments) the poller is stopped and only the URL is watched.
 
 import { ISOLATED_SOURCE, MAIN_SOURCE, type MainToIsolated } from '../shared/messages';
-import { isWorkoutPath } from '../shared/paths';
+import { isPracticeUrl } from '../shared/paths';
 
-interface MonacoLike {
-  editor?: { getModels?: () => Array<{ getValue: () => string; getLanguageId?: () => string }> };
+interface ModelLike {
+  getValue: () => string;
+  getLanguageId?: () => string;
 }
+interface MonacoLike {
+  editor?: {
+    getModels?: () => ModelLike[];
+    getEditors?: () => Array<{ getModel?: () => ModelLike | null }>; // newer Monaco builds
+  };
+}
+
+// The languages we can coach; a model in another language is only a fallback.
+const OURS = new Set(['python', 'python3', 'cpp', 'c++', 'java', 'javascript', 'js', 'node', 'nodejs']);
 
 const POLL_MS = 500;
 const PATH_CHECK_MS = 1000;
@@ -19,13 +30,25 @@ let lastLanguage: string | null | undefined;
 let pollId: number | undefined;
 
 function onWorkout(): boolean {
-  return isWorkoutPath(location.pathname);
+  return isPracticeUrl(location.href);
+}
+
+// More than one model can exist (LeetCode and HackerRank keep extra ones). Prefer the model of the
+// visible editor when Monaco exposes editors; else the first with code in one of our languages;
+// else the first model, as before.
+function pickModel(monaco: MonacoLike | undefined): ModelLike | undefined {
+  const editor = monaco?.editor;
+  const models = editor?.getModels?.() ?? [];
+  const attached = editor?.getEditors?.()[0]?.getModel?.();
+  if (attached) return attached;
+  const ours = models.find((m) => m.getValue().trim() !== '' && OURS.has((m.getLanguageId?.() ?? '').toLowerCase()));
+  return ours ?? models[0];
 }
 
 function readEditor(): { code: string | null; language: string | null } {
   try {
     const monaco = (window as unknown as { monaco?: MonacoLike }).monaco;
-    const model = monaco?.editor?.getModels?.()[0];
+    const model = pickModel(monaco);
     if (!model) return { code: null, language: null };
     return { code: model.getValue(), language: model.getLanguageId?.() ?? null };
   } catch {

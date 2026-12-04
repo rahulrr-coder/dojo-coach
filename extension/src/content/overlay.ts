@@ -1,33 +1,35 @@
 // Everything Dojo Coach draws on the Dojo page lives here, inside ONE closed shadow root
 // on #dojo-coach-root: the frosted panel frame (backing div + extension iframe).
-// Only active on /dojo/workout pages. See docs/REDESIGN.md.
+// Only active on practice pages of the supported sites (hard rule 7). See docs/REDESIGN.md.
 
 import { HOST_SOURCE, type HostViewMessage, type LayoutView } from '../shared/messages';
 import { parseLayoutMessage } from '../shared/layoutMessage';
 import { fullBox, pillBox, type Box } from '../shared/overlayGeometry';
-import { isWorkoutPath } from '../shared/paths';
+import { isPracticeUrl, siteForHost } from '../shared/paths';
+import type { Site } from '../shared/site';
+import { isSkinOverride, overlayVars, SKIN_OVERRIDE_KEY, skinFor, type Skin, type SkinOverride } from '../shared/skins';
 import { reducedMotion as scanReduced, runScan, type ScanInfo } from './scan';
 
 export const ROOT_ID = 'dojo-coach-root';
 const EDITOR_SELECTOR = '.monaco-editor';
 
 const CSS = `
-:host { all: initial; }
+:host { all: initial; --dc-ink: #0E0D13; --dc-accent: #EF3837; --dc-second: #F0B847; --dc-on-accent: #FFFFFF; }
 .frame {
   position: fixed; z-index: 2147483000; display: none; overflow: hidden;
   border-radius: 22px; border: 1px solid rgba(255,255,255,.08);
-  box-shadow: 0 2px 0 rgba(255,255,255,.04) inset, 0 28px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(240,184,71,.14), 0 0 48px rgba(239,56,55,.10);
+  box-shadow: 0 2px 0 rgba(255,255,255,.04) inset, 0 28px 90px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--dc-second) 14%, transparent), 0 0 48px color-mix(in srgb, var(--dc-accent) 10%, transparent);
   transform-origin: top right;
   transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease, border-radius .25s ease;
 }
 .frame.open { display: block; }
 .frame.pill { border-radius: 18px; }
-.backing { position: absolute; inset: 0; background: rgba(14,13,19,.94); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
+.backing { position: absolute; inset: 0; background: color-mix(in srgb, var(--dc-ink) 94%, transparent); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
 iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; }
 .grow { animation: grow 520ms cubic-bezier(.2,1.25,.35,1) both; }
 /* Gold corner marks: snap in when the panel opens, then settle to a faint glow. */
-.corner { position: absolute; z-index: 2; width: 26px; height: 26px; pointer-events: none; border: 0 solid #F0B847; opacity: .35;
-  filter: drop-shadow(0 0 6px rgba(240,184,71,.6)); }
+.corner { position: absolute; z-index: 2; width: 26px; height: 26px; pointer-events: none; border: 0 solid var(--dc-second); opacity: .35;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--dc-second) 60%, transparent)); }
 .corner.tl { top: 7px; left: 7px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 16px; --x: -10px; --y: -10px; }
 .corner.tr { top: 7px; right: 7px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 16px; --x: 10px; --y: -10px; }
 .corner.bl { bottom: 7px; left: 7px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 16px; --x: -10px; --y: 10px; }
@@ -46,31 +48,31 @@ iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; bac
 .dc-icon.show { display: block; }
 .dc-icon > button {
   all: unset; box-sizing: border-box; position: relative; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
-  background: #0E0D13; border: 1px solid rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center;
+  background: var(--dc-ink); border: 1px solid rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center;
   box-shadow: 0 6px 24px rgba(0,0,0,.4); animation: icon-pop 400ms cubic-bezier(.2,.8,.2,1) both;
 }
-.dc-icon > button:focus-visible { outline: 2px solid #F0B847; outline-offset: 3px; }
-.dc-icon img { width: 24px; height: 24px; display: block; }
-.dc-icon .dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: #F0B847; box-shadow: 0 0 0 2px #0E0D13; }
+.dc-icon > button:focus-visible { outline: 2px solid var(--dc-second); outline-offset: 3px; }
+.dc-icon svg { width: 24px; height: 24px; display: block; }
+.dc-icon .dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--dc-second); box-shadow: 0 0 0 2px var(--dc-ink); }
 .dc-icon > button::after {
-  content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid rgba(239,56,55,.55);
+  content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--dc-accent) 55%, transparent);
   animation: icon-ring 2s ease-out 400ms infinite; pointer-events: none;
 }
 /* "Stuck?" popup: only after the student's own run fails. */
 .dc-icon .tag {
   position: absolute; right: 54px; top: 2px; display: none; align-items: center; gap: 4px; white-space: nowrap;
   font: 600 14px/1 'Space Grotesk', Inter, system-ui, sans-serif; color: #F4F2F7;
-  background: #0E0D13; border: 1px solid rgba(240,184,71,.55); border-radius: 12px; padding: 5px 6px 5px 4px;
+  background: var(--dc-ink); border: 1px solid color-mix(in srgb, var(--dc-second) 55%, transparent); border-radius: 12px; padding: 5px 6px 5px 4px;
   box-shadow: 0 8px 28px rgba(0,0,0,.4);
 }
 .dc-icon.ask .tag { display: flex; animation: pill-in 450ms cubic-bezier(.2,.8,.2,1) both; }
 .dc-icon .tag button { all: unset; cursor: pointer; border-radius: 8px; padding: 8px; }
-.dc-icon .tag button:focus-visible { outline: 2px solid #F0B847; }
+.dc-icon .tag button:focus-visible { outline: 2px solid var(--dc-second); }
 .dc-icon .tag .dismiss { color: #9B98A6; font-size: 16px; }
 /* locked (nothing tried yet): quiet icon */
 .dc-icon.quiet > button { opacity: .75; }
 .dc-icon.quiet > button::after, .dc-icon.quiet .dot { display: none; }
-.dc-icon.wake > button { animation: icon-wake 1.2s cubic-bezier(.2,.8,.2,1) both; box-shadow: 0 0 0 6px rgba(240,184,71,.35), 0 6px 24px rgba(0,0,0,.4); }
+.dc-icon.wake > button { animation: icon-wake 1.2s cubic-bezier(.2,.8,.2,1) both; box-shadow: 0 0 0 6px color-mix(in srgb, var(--dc-second) 35%, transparent), 0 6px 24px rgba(0,0,0,.4); }
 @keyframes icon-wake { 0% { transform: scale(1); } 20% { transform: scale(1.35); } 40% { transform: scale(.92); } 60% { transform: scale(1.15); } 100% { transform: none; } }
 @keyframes icon-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 @keyframes icon-ring { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.5); } }
@@ -102,6 +104,11 @@ let syncTimer: number | undefined;
 let scanning = false;
 const scanned = new Set<string>(); // challenge ids whose sweep already played
 let scanInfo: (() => ScanInfo) | null = null;
+// The skin follows the site (and, in demo mode, the panel's skin switcher: `dc:skinOverride`).
+let pageSite: Site = 'dojo';
+let override: SkinOverride = null;
+let skin: Skin = skinFor(pageSite);
+let storageListener: ((c: Record<string, chrome.storage.StorageChange>, area: string) => void) | null = null;
 // From the "try it first" tracker: locked until own code was run; `failedRun` names a failing run.
 let coach = { locked: true, failedRun: '' };
 let seenRun = ''; // failed run the student has already opened or dismissed
@@ -111,6 +118,38 @@ let seenRun = ''; // failed run the student has already opened or dismissed
 const alive = () => !!chrome.runtime?.id;
 const extensionOrigin = () => new URL(chrome.runtime.getURL('')).origin;
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// Our own mark, recoloured by the skin (never a site's logo): the bubble takes the accent, the spark the second colour.
+function makeMark(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 128 128');
+  svg.setAttribute('width', '26');
+  svg.setAttribute('height', '26');
+  svg.setAttribute('aria-hidden', 'true');
+  const bubble = document.createElementNS(ns, 'path');
+  bubble.setAttribute('fill', 'var(--dc-accent)');
+  bubble.setAttribute('fill-rule', 'evenodd');
+  bubble.setAttribute('d', 'M36 12 H62 A50 50 0 0 1 62 112 H40 L14 124 L22 104 V26 Q22 12 36 12 Z M46 36 V88 H62 A26 26 0 0 0 62 36 Z');
+  const spark = document.createElementNS(ns, 'path');
+  spark.setAttribute('fill', 'var(--dc-second)');
+  spark.setAttribute('d', 'M62 46 L66 58 L78 62 L66 66 L62 78 L58 66 L46 62 L58 58 Z');
+  svg.append(bubble, spark);
+  return svg;
+}
+
+// Re-skins everything we draw: the colours, the icon's label and the panel frame's title. Live.
+function applySkin(): void {
+  skin = skinFor(pageSite, override);
+  if (host) for (const [name, value] of Object.entries(overlayVars(skin))) host.style.setProperty?.(name, value);
+  iconBtn?.setAttribute('aria-label', `Open ${skin.name}`);
+  if (iframe) iframe.title = skin.name;
+}
+
+function setOverride(value: unknown): void {
+  override = isSkinOverride(value) ? value : null;
+  applySkin();
+}
 
 export function setCoachState(next: { locked: boolean; failedRun: string }): void {
   if (next.locked === coach.locked && next.failedRun === coach.failedRun) return;
@@ -188,13 +227,9 @@ function ensureHost(): void {
   icon.className = 'dc-icon';
   iconBtn = document.createElement('button');
   iconBtn.type = 'button';
-  iconBtn.setAttribute('aria-label', 'Open Dojo Coach');
-  const img = document.createElement('img');
-  img.alt = '';
-  img.src = chrome.runtime.getURL('icons/logo.svg');
   const dot = document.createElement('span');
   dot.className = 'dot';
-  iconBtn.append(img, dot);
+  iconBtn.append(makeMark(), dot);
   const tag = document.createElement('div');
   tag.className = 'tag';
   const ask = document.createElement('button');
@@ -215,6 +250,7 @@ function ensureHost(): void {
   iconBtn.addEventListener('click', () => openFromIcon());
   shadow.append(icon);
   document.documentElement.append(host);
+  applySkin();
 
   if (!listening) {
     listening = true;
@@ -233,8 +269,8 @@ function ensureFrame(): void {
   const backing = document.createElement('div');
   backing.className = 'backing';
   iframe = document.createElement('iframe');
-  iframe.title = 'Dojo Coach';
-  iframe.src = chrome.runtime.getURL('sidepanel.html?mode=overlay');
+  iframe.title = skin.name;
+  iframe.src = chrome.runtime.getURL(`sidepanel.html?mode=overlay&site=${pageSite}`);
   // "Copy prompt for another AI" needs the clipboard; an iframe gets it only when allowed.
   iframe.allow = 'clipboard-write';
   const corners = ['tl', 'tr', 'bl', 'br'].map((c) => {
@@ -255,9 +291,11 @@ async function openPanel(): Promise<void> {
   if (!coach.locked && info && shadow && regions && info.key && !scanned.has(info.key) && !scanReduced()) {
     scanned.add(info.key);
     scanning = true;
+    const at = icon?.getBoundingClientRect(); // where the pulse variant grows from
+    const origin = at && at.width > 0 ? { x: at.left + at.width / 2, y: at.top + at.height / 2 } : undefined;
     icon?.classList.remove('show');
     try {
-      await runScan(shadow, info);
+      await runScan(shadow, info, skin, origin);
     } finally {
       scanning = false;
     }
@@ -303,6 +341,8 @@ function watchEditor(editor: Element | null): void {
 // A left-behind copy removes only what it created, then goes quiet.
 function retire(): void {
   window.clearInterval(syncTimer);
+  if (storageListener) chrome.storage?.onChanged?.removeListener(storageListener);
+  storageListener = null;
   destroyOverlay();
 }
 
@@ -321,7 +361,7 @@ export function getView(): LayoutView {
 }
 
 export function setView(next: LayoutView): void {
-  if (next === view || !isWorkoutPath(location.pathname)) return;
+  if (next === view || !isPracticeUrl(location.href)) return;
   ensureFrame();
   if (!frame) return;
   const from = view;
@@ -360,7 +400,7 @@ export function setView(next: LayoutView): void {
 }
 
 export function toggleOverlay(): void {
-  if (!isWorkoutPath(location.pathname)) return;
+  if (!isPracticeUrl(location.href)) return;
   if (view === 'closed') void openPanel();
   else setView('closed');
 }
@@ -389,7 +429,7 @@ export function destroyOverlay(): void {
 // (SPA navigation) or the extension context died (reloaded extension).
 export function syncOverlay(): void {
   if (!alive()) return retire();
-  if (!isWorkoutPath(location.pathname)) {
+  if (!isPracticeUrl(location.href)) {
     destroyOverlay();
     return;
   }
@@ -403,7 +443,18 @@ export function syncOverlay(): void {
 
 export function initOverlay(getScanInfo: () => ScanInfo): void {
   scanInfo = getScanInfo;
+  pageSite = siteForHost(location.hostname) ?? 'dojo';
+  override = null;
+  skin = skinFor(pageSite);
   document.getElementById(ROOT_ID)?.remove(); // a stale copy left by a reloaded extension
+  // The demo skin switcher (`dc:skinOverride`) re-skins the icon and the next scan live.
+  if (chrome.storage?.local && !storageListener) {
+    void chrome.storage.local.get(SKIN_OVERRIDE_KEY).then((s) => setOverride(s[SKIN_OVERRIDE_KEY]), () => {});
+    storageListener = (changes, area) => {
+      if (area === 'local' && alive() && changes[SKIN_OVERRIDE_KEY]) setOverride(changes[SKIN_OVERRIDE_KEY].newValue);
+    };
+    chrome.storage.onChanged.addListener(storageListener);
+  }
   syncTimer = window.setInterval(syncOverlay, 500);
   syncOverlay();
 }

@@ -10,11 +10,19 @@ import { useResolve } from './useResolve';
 import { ComparisonCard, DueCards } from './ResolveCards';
 import type { ChallengeMemory } from '../shared/memory';
 import type { DojoSnapshot, PanelMessage } from '../shared/messages';
-import { LANGUAGE_LABELS } from '../shared/language';
+import { LANGUAGE_LABELS, unsupportedLanguageNote } from '../shared/language';
 import { isOverlay, sendLayout } from '../shared/layout';
 import { HOST_SOURCE, type HostViewMessage, type WhoAmIMessage } from '../shared/messages';
 import { TeachFooter } from './TeachFooter';
-import { saveSolved } from '../shared/solved';
+import { loadSolvedRecords, saveSolved } from '../shared/solved';
+import { syncProfile, syncSolved } from '../shared/auth';
+import { initialOf, SKILL_LABELS, type Profile as ProfileData } from '../shared/profile';
+import { useProfile, useSession } from './useProfile';
+import { SkillPicker } from './SkillPicker';
+import { Profile } from './Profile';
+import { Mark } from './Mark';
+import { SkinContext, useApplySkin, writeSkinOverride } from './useSkin';
+import { nextOverride, overrideLabel, type Skin, type SkinOverride } from '../shared/skins';
 import { StartOver } from './StartOver';
 import './styles.css';
 
@@ -25,12 +33,19 @@ export function App() {
   const [status, setStatus] = useState<Status>('loading');
   const activeTabId = useRef<number | null>(null);
   const memory = useChallengeMemory(status === 'ready' ? snapshot : null);
-  const resolve = useResolve(status === 'ready' ? snapshot : null, memory);
+  // Cold re-solve is Dojo-only (v3): on other sites nothing is scheduled and nothing locks.
+  const isDojo = (snapshot?.site ?? 'dojo') === 'dojo';
+  const resolve = useResolve(status === 'ready' && isDojo ? snapshot : null, memory);
   const [busy, setBusy] = useState(false); // a coach request is in flight
   const [overlayClosed, setOverlayClosed] = useState(false); // overlay hidden: don't prefetch
   const [view, setViewState] = useState<'full' | 'pill'>('full');
   const [wide, setWide] = useState(false); // overlay: the student expanded the panel
   const [fresh, setFresh] = useState(0); // bumped by "Start over": remounts the coach empty
+  const [screen, setScreen] = useState<'coach' | 'profile'>('coach');
+  const [profile, updateProfile] = useProfile();
+  const session = useSession();
+  // One theme per site, picked from the page (the demo switcher can override it).
+  const { skin, override } = useApplySkin(snapshot?.site);
   const sig = snapshot ? failureSignature(snapshot) : '';
   const pillSig = useRef('');
   const mainRef = useRef<HTMLElement | null>(null);
@@ -88,6 +103,15 @@ export function App() {
     if (memory?.solvedAt) void saveSolved(memory);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memory?.id, memory?.solvedAt]);
+
+  // Signed in: keep the cloud copy in step. Only the profile and the reduced solve records go through
+  // auth.ts (a no-op stub tonight), never code, hints or replies (hard rule 3).
+  useEffect(() => {
+    if (session && profile) void syncProfile(profile);
+  }, [session?.userId, profile?.skillLevel, profile?.displayName, profile?.email]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (session) void loadSolvedRecords().then(syncSolved);
+  }, [session?.userId, memory?.solvedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // While the student fixes their code, a new test run brings the panel back by itself.
   useEffect(() => {
@@ -148,7 +172,7 @@ export function App() {
   if (view === 'pill' && overlay) {
     return (
       <div className="turn-pill">
-        <img src="icons/logo.svg" alt="" width={28} height={28} />
+        <Mark size={28} />
         <div className="turn-text">
           <strong>Your turn</strong>
           <span>Fix it, then Run Tests. I'm watching.</span>
@@ -161,13 +185,15 @@ export function App() {
   }
 
   const ready = status === 'ready' && snapshot;
-  const win = !!ready && showWin(snapshot.testResult, memory) && resolve.current?.status !== 'passed';
+  const win =
+    !!ready && snapshot.languageSupported !== false && showWin(snapshot.testResult, memory) && resolve.current?.status !== 'passed';
   const resolveNote =
-    memory && memory.maxLevelUsed >= 2 && !resolve.current
+    isDojo && memory && memory.maxLevelUsed >= 2 && !resolve.current
       ? `This one comes back in ${timeUntil(firstDelay(DEFAULT_DEMO_MODE))} for a cold re-solve, to see if it stuck.`
       : '';
 
   return (
+    <SkinContext.Provider value={skin}>
     <main ref={mainRef}>
       {view === 'pill' && (
         <div className="turn-banner">
@@ -181,11 +207,21 @@ export function App() {
       )}
       <div className={busy ? 'hairline busy' : 'hairline'} aria-hidden="true" />
       <Header snapshot={status === 'ready' ? snapshot : null} memory={status === 'ready' ? memory : null}
+        profile={profile}
+        skin={skin}
+        override={override}
+        onProfile={() => setScreen((s) => (s === 'profile' ? 'coach' : 'profile'))}
         onMinimise={() => setView('pill')}
         wide={wide}
         onToggleWide={() => setWide((w) => !w)}
         onClose={close}
       />
+      {profile && !profile.skillLevel && <SkillPicker onPick={(skillLevel) => void updateProfile({ skillLevel })} />}
+      {profile && profile.skillLevel && screen === 'profile' && (
+        <Profile profile={profile} session={session} onSkill={(skillLevel) => void updateProfile({ skillLevel })} onBack={() => setScreen('coach')} />
+      )}
+      {profile && profile.skillLevel && screen === 'coach' && (
+        <>
       {status === 'loading' && <p className="muted">Connecting to the Dojo tab…</p>}
       {status === 'not-connected' && (
         <p className="muted">
@@ -199,9 +235,10 @@ export function App() {
           Reload the Dojo page once to use {BUILD_LABEL}.
         </p>
       )}
-      <DueCards items={resolve.dueOthers} />
+      {isDojo && <DueCards items={resolve.dueOthers} />}
       {ready && resolve.current && <ComparisonCard record={resolve.current} now={resolve.now} />}
-      {ready && !win && (
+      {ready && snapshot.languageSupported === false && <p className="notice">{unsupportedLanguageNote(skin.name)}</p>}
+      {ready && !win && snapshot.languageSupported !== false && (
         <Coach
           key={`${snapshot.challengeKey}#${fresh}`}
           snapshot={snapshot}
@@ -210,24 +247,33 @@ export function App() {
           onBusy={setBusy}
           prefetchOk={!overlayClosed}
           onYourTurn={() => setView('pill')}
+          skillLevel={profile?.skillLevel ?? undefined}
+          onOpenProfile={() => setScreen('profile')}
         />
       )}
       {ready && win && memory && snapshot.testResult && (
         <>
-          <WinCard result={snapshot.testResult} memory={memory} resolveNote={resolveNote} />
+          <WinCard result={snapshot.testResult} memory={memory} resolveNote={resolveNote} challengeKey={snapshot.challengeKey} />
           <TeachFooter snapshot={snapshot} memory={memory} locked={resolve.locked} resetKey={snapshot.challengeKey} />
         </>
       )}
       {ready && snapshot.challengeKey && (
         <StartOver key={snapshot.challengeKey} id={snapshot.challengeKey} onDone={() => setFresh((n) => n + 1)} />
       )}
+        </>
+      )}
     </main>
+    </SkinContext.Provider>
   );
 }
 
 function Header({
   snapshot,
   memory,
+  profile,
+  skin,
+  override,
+  onProfile,
   onMinimise,
   onClose,
   wide,
@@ -235,6 +281,10 @@ function Header({
 }: {
   snapshot: DojoSnapshot | null;
   memory: ChallengeMemory | null;
+  profile: ProfileData | null;
+  skin: Skin;
+  override: SkinOverride;
+  onProfile: () => void;
   onMinimise: () => void;
   onClose: () => void;
   wide: boolean;
@@ -247,11 +297,37 @@ function Header({
     <header className="header">
       <div className="header-top">
         <h1 className="brand">
-          <img src="icons/logo.svg" alt="" width={22} height={22} />
-          Dojo Coach
+          <Mark size={22} />
+          {skin.name}
         </h1>
         <div className="header-status">
+          {DEFAULT_DEMO_MODE && (
+            <button
+              type="button"
+              className="skin-chip"
+              title="Demo: cycle the skin (Dojo, LeetCode, HackerRank, Auto)"
+              onClick={() => void writeSkinOverride(nextOverride(override))}
+            >
+              {overrideLabel(override)} ▾
+            </button>
+          )}
           {snapshot && <TestChip snapshot={snapshot} />}
+          <button
+            type="button"
+            className="win-btn profile-btn"
+            aria-label="Profile"
+            title={profile?.skillLevel ? `Profile · ${SKILL_LABELS[profile.skillLevel]}` : 'Profile'}
+            onClick={onProfile}
+          >
+            {profile && initialOf(profile) ? (
+              <span aria-hidden="true">{initialOf(profile)}</span>
+            ) : (
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <circle cx="8" cy="5.5" r="2.6" />
+                <path d="M2.8 14c.6-2.6 2.6-4 5.2-4s4.6 1.4 5.2 4" />
+              </svg>
+            )}
+          </button>
           {isOverlay() && (
             <>
               <button
@@ -284,7 +360,7 @@ function Header({
               {summary}
             </span>
           )}
-          <span className="pill">{LANGUAGE_LABELS[snapshot!.language]}</span>
+          {snapshot!.languageSupported !== false && <span className="pill">{LANGUAGE_LABELS[snapshot!.language]}</span>}
         </div>
       )}
     </header>

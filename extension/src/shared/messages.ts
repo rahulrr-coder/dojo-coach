@@ -1,4 +1,5 @@
 import type { Language } from './language';
+import type { Site } from './site';
 
 // Message shapes shared by the content scripts and the side panel.
 
@@ -47,12 +48,16 @@ export interface TestResult {
 }
 
 export interface DojoSnapshot {
+  site?: Site; // which site the page is on; missing = 'dojo' (an older content script)
   build: string; // BUILD_ID of the content script; differs from the panel's when the tab is stale
   url: string;
   challengeKey: string; // = challenge.id, or '' when no challenge is found
   challenge: Challenge | null; // null until the "Challenge #N" label is found
   code: string | null; // null until Monaco has loaded
-  language: Language; // from Monaco, else the workout URL, else 'python'
+  language: Language; // from Monaco, else the page, else 'python' (Dojo only)
+  // false when the editor's language isn't one of ours (on LeetCode/HackerRank): the panel says so and
+  // sends nothing (hard rule 6). Missing = supported (an older content script).
+  languageSupported?: boolean;
   testResult: TestResult | null; // null until the student runs the tests
   // "Try it first" (shared/attempt.ts): own code written, and tests run with it.
   attempt: { edited: boolean; unlocked: boolean };

@@ -3,10 +3,12 @@
 // Real numbers only; no points or streaks (out of scope in CLAUDE.md).
 
 import type { ChallengeMemory } from './memory';
+import { isSite, siteFromKey, type Site } from './site';
 
 export const solvedKey = (id: string) => `dc:solved:${id}`;
 
 export interface SolvedRecord {
+  site: Site; // v3; records saved before v3 have none and read as 'dojo'
   id: string;
   title: string;
   language: string;
@@ -24,6 +26,7 @@ export function solvedRecord(m: ChallengeMemory): SolvedRecord | null {
   const runs = m.attempts.filter((a) => a.at <= m.solvedAt!).length;
   const hints = m.hints.filter((h) => h.at <= m.solvedAt!);
   return {
+    site: siteFromKey(m.id),
     id: m.id,
     title: m.title,
     language: m.language,
@@ -52,4 +55,35 @@ export function formatDuration(ms: number): string {
   const min = Math.round(s / 60);
   if (min < 60) return `${min} min`;
   return `${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
+const SOLVED_PREFIX = 'dc:solved:';
+
+// Every saved solve, oldest first. `site` is filled in for old records (from the key, else 'dojo').
+export function solvedRecordsFrom(all: Record<string, unknown>): SolvedRecord[] {
+  return Object.entries(all)
+    .filter(([key, value]) => key.startsWith(SOLVED_PREFIX) && value && typeof value === 'object')
+    .map(([key, value]) => {
+      const r = value as SolvedRecord;
+      return { ...r, site: isSite(r.site) ? r.site : siteFromKey(key.slice(SOLVED_PREFIX.length)) };
+    })
+    .sort((a, b) => a.solvedAt - b.solvedAt);
+}
+
+export type SolvedCounts = Record<Site, number>;
+
+// "Problems solved: Dojo n · LeetCode n · HackerRank n" (the profile screen).
+export function countSolved(records: SolvedRecord[]): SolvedCounts {
+  const counts: SolvedCounts = { dojo: 0, leetcode: 0, hackerrank: 0 };
+  for (const r of records) counts[r.site] += 1;
+  return counts;
+}
+
+export async function loadSolvedRecords(): Promise<SolvedRecord[]> {
+  return solvedRecordsFrom(await chrome.storage.local.get(null));
+}
+
+// Reads every `dc:solved:*` key and returns the per-site counts.
+export async function solvedCounts(): Promise<SolvedCounts> {
+  return countSolved(await loadSolvedRecords());
 }

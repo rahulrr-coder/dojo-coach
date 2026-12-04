@@ -7,7 +7,7 @@ function fakePage() {
   let root: FakeEl | null = null; // whatever currently sits at #dojo-coach-root
   class FakeEl {
     id = '';
-    style: Record<string, string> = {};
+    style: Record<string, unknown> = { setProperty() {} };
     classList = { add() {}, remove() {}, toggle() {} };
     append(...children: FakeEl[]) {
       for (const c of children) if (c.id === ROOT_ID) root = c;
@@ -28,6 +28,7 @@ function fakePage() {
   vi.stubGlobal('document', {
     documentElement,
     createElement: () => new FakeEl(),
+    createElementNS: () => new FakeEl(),
     getElementById: () => root,
     querySelector: () => new FakeEl(),
     querySelectorAll: () => [],
@@ -42,7 +43,11 @@ function fakePage() {
     innerWidth: 1300,
     innerHeight: 900,
   });
-  vi.stubGlobal('location', { pathname: '/dojo/workout/python' });
+  vi.stubGlobal('location', {
+    pathname: '/dojo/workout/python',
+    hostname: 'kalvium.community',
+    href: 'https://kalvium.community/dojo/workout/python',
+  });
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   return {
     listeners,

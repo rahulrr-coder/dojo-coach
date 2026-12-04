@@ -5,9 +5,12 @@ import { BACKEND_URL } from '../shared/config';
 import type { DojoSnapshot } from '../shared/messages';
 import { looksLikeError, type Language } from '../shared/language';
 import { isStage, type Stage } from '../shared/umpire';
+import { isPhase, type Phase } from '../shared/ladder';
+import type { Site } from '../shared/site';
 
 export type Mode = 'start' | 'debug';
 export type Endpoint = '/coach' | '/diagnose';
+export type SkillLevel = 'beginner' | 'intermediate' | 'advanced';
 
 export type Category =
   | 'approach'
@@ -43,6 +46,10 @@ export interface CoachRequest {
   mode: Mode;
   level: number;
   student_reply: string;
+  // v3 (optional in the contract; an older backend ignores them)
+  site: Site;
+  phase: Phase;
+  skill_level: SkillLevel;
 }
 
 export interface CoachResponse {
@@ -52,6 +59,8 @@ export interface CoachResponse {
   question: string;
   level: number;
   stage?: Stage; // the UMPIRE step this hint teaches
+  phase?: Phase; // v3: the phase this hint is about (always the requested one)
+  phase_done?: boolean; // v3: the student's reply showed this phase; the extension then opens the next
 }
 
 // Backend field limits (backend/app/schemas.py); longer values would get a 422.
@@ -68,6 +77,8 @@ export function buildRequest(
   level: number,
   studentReply = '',
   historySummary = '',
+  // v3: the thinking-ladder phase (sent in debug mode too; the backend echoes it) and the skill level.
+  extra: { phase?: Phase; skillLevel?: SkillLevel } = {},
 ): CoachRequest {
   const c = snapshot.challenge;
   const statement = [
@@ -112,6 +123,9 @@ export function buildRequest(
     mode,
     level: Math.min(Math.max(Math.round(level), 1), MAX_LEVEL),
     student_reply: cap(studentReply.trim(), MAX_REPLY),
+    site: snapshot.site ?? 'dojo',
+    phase: extra.phase ?? 'understand',
+    skill_level: extra.skillLevel ?? 'intermediate',
   };
 }
 
@@ -149,7 +163,12 @@ export async function callCoach(endpoint: Endpoint, body: CoachRequest): Promise
   if (!data || typeof data.message !== 'string' || typeof data.question !== 'string') {
     throw new CoachError('The backend sent a reply in an unexpected format.');
   }
-  return { ...(data as CoachResponse), stage: isStage(data.stage) ? data.stage : undefined };
+  return {
+    ...(data as CoachResponse),
+    stage: isStage(data.stage) ? data.stage : undefined,
+    phase: isPhase(data.phase) ? data.phase : undefined,
+    phase_done: data.phase_done === true,
+  };
 }
 
 // FastAPI errors look like {"detail": "text"} or, for 422, {"detail": [{"msg": ..., "loc": [...]}]}.

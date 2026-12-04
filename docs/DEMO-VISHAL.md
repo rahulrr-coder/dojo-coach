@@ -21,7 +21,7 @@ Language everywhere: **Python 3**. Fixed problems only. No live "judge picks a p
 - [ ] Keep this file open on your phone with the code snippets below. Copy them into a note on the laptop for quick pasting.
 - [ ] Plan B ready: the recorded video in a tab.
 
-## 2. The path (live, 5 min)
+## 2. The path (live, 5 min): extension first, then the web app
 
 ### A. Dojo (1:30). Shows: try-first, the red scan, "Why did it fail?"
 1. Dojo tab. "This is a normal Dojo workout. Notice the Dojo Coach icon on the editor."
@@ -83,12 +83,14 @@ def compareTriplets(a, b):
     return [alice, bob]
 ```
 
-### D. Web app (0:45). Shows: sync, belt, Kalvium mentor squads
-Sign in to https://dojo-coach.netlify.app with your **Kalvium Google account** (only Kalvium Google accounts can create squads and see the Mentors tab).
+### D. Web app (1:00). Shows: sync, belt, a cohort (squad) with an invite list
+Sign in to https://dojo-coach.netlify.app with your **Kalvium Google account**. Any Kalvium Google account, mentor or student, can create a squad; anyone can join with its code.
 1. Refresh: the solves just made are on the **belt** (on your own vs with hints), by site and by language.
-2. **Mentors** tab: create a squad (e.g. "Squad 100"), show the 6-letter invite code, then the member table: points, solves this week, per-site counts, last active, inactive 7+ days flag. "Mentors finally see who is active and how they solve, never their code."
-3. Optional: **Squads** tab shows the same squad's leaderboard from a student's view. "Solving on your own scores 3, hints score less."
-> Rehearsal: join the squad from a second (student) account with the code beforehand, so the table isn't empty.
+2. **Mentors** tab: create a squad for a cohort (e.g. "Squad 100"). Show the 6-letter **invite code** with Copy. "A squad is a cohort: the mentor shares this code with the batch."
+3. **Invite list**: paste two or three student emails and Save. "Now only these Google accounts can join with the code, so a leaked code doesn't let strangers in." Point at **Joined / Not joined yet**.
+4. The **member table**: points, solves this week, per-site counts, last active, and the inactive 7+ days flag. "This is the visibility mentors told us they were missing. They see progress, never code or chats."
+5. Optional: **Squads** tab shows the same cohort's leaderboard from a student's side. "Solving on your own scores 3, hints score less."
+> Rehearsal: create the squad beforehand, add your own second Google account to its invite list and join with it, so the member table isn't empty.
 
 ### E. Tech in one breath (0:20)
 Chrome extension in React + TypeScript (Manifest V3) with one small reader per site; FastAPI backend that calls the model and blocks code in Python, C++, Java and JavaScript, and stores nothing; Supabase for Google sign-in and progress with row-level security; web app on Netlify, redeployed from GitHub on every push. API keys live only on the backend. Hand back to Rahul.

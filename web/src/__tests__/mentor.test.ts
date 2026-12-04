@@ -12,7 +12,7 @@ vi.mock('../supabase', () => ({
 }));
 
 const api = await import('../api');
-const { isInactive, sortMembers, lastActive } = await import('../lib/mentor');
+const { isInactive, sortMembers, lastActive, parseEmails } = await import('../lib/mentor');
 
 beforeEach(() => {
   rpcCalls.length = 0;
@@ -65,6 +65,28 @@ describe('mentor rpc', () => {
   it('shows the Kalvium-only create error readably', async () => {
     rpcResult = { data: null, error: { message: 'Only Kalvium accounts can create squads' } };
     await expect(api.createSquad('My squad')).rejects.toThrow('Only Kalvium accounts can create squads');
+  });
+});
+
+describe('squad invites', () => {
+  it('sets the list', async () => {
+    rpcResult = { data: 2, error: null };
+    expect(await api.mentorSetInvites('s1', ['a@x.com', 'b@x.com'])).toBe(2);
+    expect(rpcCalls[0]).toEqual({ name: 'mentor_set_invites', args: { p_squad: 's1', p_emails: ['a@x.com', 'b@x.com'] } });
+  });
+  it('gets the list', async () => {
+    rpcResult = { data: [{ email: 'a@x.com', joined: true }, { email: 'b@x.com', joined: null }], error: null };
+    expect(await api.mentorGetInvites('s1')).toEqual([{ email: 'a@x.com', joined: true }, { email: 'b@x.com', joined: false }]);
+    expect(rpcCalls[0]).toEqual({ name: 'mentor_get_invites', args: { p_squad: 's1' } });
+  });
+  it('parses emails', () => {
+    expect(parseEmails(' A@X.com,b@x.com\nnope\n a@x.com ;c@y.in, @bad.com, d@e')).toEqual(['a@x.com', 'b@x.com', 'c@y.in']);
+    expect(parseEmails('')).toEqual([]);
+  });
+  it('shows the invite-only error readably', async () => {
+    rpcResult = { data: null, error: { message: 'This squad is invite-only. Ask your mentor to add your email.' } };
+    await expect(api.joinSquad('ABC234')).rejects.toThrow('This squad is invite-only. Ask your mentor to add your email.');
+    expect(rpcCalls[0]).toEqual({ name: 'join_squad', args: { p_code: 'ABC234' } });
   });
 });
 

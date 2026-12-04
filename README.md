@@ -145,6 +145,8 @@ Accounts with a `@kalvium.community` or `@kalvium.com` email get a **Mentors** t
 
 Setup: run `supabase/migrations/20261204_kalvium_mentors.sql` once in the Supabase SQL editor, after the squads migration. It also makes `create_squad` Kalvium-only.
 
+Mentors can also add an optional **invite list** to a squad (student emails, one per line or comma-separated, up to 200). With a list, joining needs both the code and a Google-verified email on the list; with no list, the code alone works. The emails are stored only for that squad and shown only to its owner, each marked Joined or Not joined yet. Setup: run `supabase/migrations/20261204_squad_invites.sql` once, after the mentors migration.
+
 ## Privacy
 
 - Code, test results and attempt history live in `chrome.storage.local` in the student's browser.

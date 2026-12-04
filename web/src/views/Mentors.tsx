@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { createSquad, isKalviumEmail, mentorOverview, mentorRemoveMember, mentorSquadMembers, type MentorMember, type MentorSquad } from '../api';
-import { isInactive, lastActive, sortMembers, type SortKey } from '../lib/mentor';
+import { createSquad, isKalviumEmail, mentorGetInvites, mentorOverview, mentorRemoveMember, mentorSetInvites, mentorSquadMembers, type Invite, type MentorMember, type MentorSquad } from '../api';
+import { isInactive, lastActive, parseEmails, sortMembers, type SortKey } from '../lib/mentor';
 import '../squads.css';
 import '../mentor.css';
 
@@ -27,6 +27,8 @@ function MentorBoard() {
   const [members, setMembers] = useState<MentorMember[] | null>(null);
   const [sort, setSort] = useState<SortKey>('points');
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [invites, setInvites] = useState<Invite[] | null>(null);
+  const [inviteText, setInviteText] = useState('');
 
   const refresh = useCallback(async () => {
     try {
@@ -47,11 +49,31 @@ function MentorBoard() {
       setError((e as Error).message);
     }
   }, []);
+  const loadInvites = useCallback(async (id: string) => {
+    try {
+      const list = await mentorGetInvites(id);
+      setInvites(list);
+      setInviteText(list.map((i) => i.email).join('\n'));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
   useEffect(() => {
     setMembers(null);
     setConfirm(null);
-    if (selected) void loadMembers(selected);
-  }, [selected, loadMembers]);
+    setInvites(null);
+    setInviteText('');
+    if (selected) {
+      void loadMembers(selected);
+      void loadInvites(selected);
+    }
+  }, [selected, loadMembers, loadInvites]);
+
+  const onSaveInvites = () =>
+    void run(async () => {
+      await mentorSetInvites(selected!, parseEmails(inviteText));
+      await loadInvites(selected!);
+    });
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -228,6 +250,33 @@ function MentorBoard() {
               </table>
             </div>
           )}
+          <div className="mt-invites">
+            <h3>Invite list</h3>
+            <p className="faint">If the list is empty, anyone with the code can join. If it has emails, only those Google accounts can join.</p>
+            <textarea
+              aria-label="Invite list emails"
+              value={inviteText}
+              onChange={(e) => setInviteText(e.target.value)}
+              placeholder="One email per line, or comma-separated"
+              disabled={invites === null}
+            />
+            <div>
+              <button type="button" className="btn btn-primary" disabled={busy || invites === null} onClick={onSaveInvites}>
+                Save
+              </button>{' '}
+              <span className="faint">{parseEmails(inviteText).length} valid (max 200)</span>
+            </div>
+            {invites && invites.length > 0 && (
+              <ul className="mt-invite-list">
+                {invites.map((i) => (
+                  <li key={i.email}>
+                    <span>{i.email}</span>
+                    <span className={i.joined ? '' : 'faint'}>{i.joined ? 'Joined' : 'Not joined yet'}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </section>
       )}
     </div>

@@ -105,12 +105,14 @@ function addVariant(layer: HTMLElement, variant: ScanVariant, origin?: { x: numb
 export function runScan(
   root: ShadowRoot,
   info: ScanInfo,
-  skin: Pick<Skin, 'scan' | 'logPrompt'> = { scan: 'sweep', logPrompt: 'coach' },
+  skin: Pick<Skin, 'scan' | 'logPrompt' | 'scanColor'> = { scan: 'sweep', logPrompt: 'coach', scanColor: '#EF3837' },
   origin?: { x: number; y: number }, // the coach icon's centre, for the pulse variant
 ): Promise<void> {
   if (reducedMotion()) return Promise.resolve();
   const layer = document.createElement('div');
   layer.className = `scan v-${skin.scan}`;
+  // The whole sweep (grid, band, brackets, labels) takes the site's scan colour.
+  layer.style.setProperty('--dc-second', skin.scanColor);
   const style = document.createElement('style');
   style.textContent = CSS;
   layer.append(style);

@@ -20,6 +20,7 @@ export interface Skin {
   onAccent: string; // text on an accent button
   second: string; // progress, "your move", brackets, scan
   scan: ScanVariant;
+  scanColor: string; // the page sweep's colour: Dojo red, LeetCode yellow, HackerRank green
   logPrompt: string; // "$ coach think"
 }
 
@@ -34,6 +35,7 @@ export const SKINS: Record<Site, Skin> = {
     onAccent: '#FFFFFF',
     second: '#F0B847', // Dojo gold
     scan: 'sweep',
+    scanColor: '#EF3837',
     logPrompt: 'coach',
   },
   leetcode: {
@@ -46,6 +48,7 @@ export const SKINS: Record<Site, Skin> = {
     onAccent: '#1A1A1A',
     second: '#2CBB5D',
     scan: 'sweep',
+    scanColor: '#FFC01E',
     logPrompt: 'leet-coach',
   },
   hackerrank: {
@@ -58,6 +61,7 @@ export const SKINS: Record<Site, Skin> = {
     onAccent: '#0E141E',
     second: '#39C6FF',
     scan: 'sweep',
+    scanColor: '#00EA64',
     logPrompt: 'hr-coach',
   },
 };

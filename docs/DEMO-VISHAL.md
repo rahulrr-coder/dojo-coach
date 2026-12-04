@@ -1,4 +1,4 @@
-# Demo plan for Vishal (live: about 5 min 20 s, 3:40–9:00 in the pitch)
+# Demo plan for Vishal (live: 5 min, 4:00–9:00 in the pitch)
 
 Same path for the live demo and the 2-minute recorded video, so every rehearsal is practice for both.
 Language everywhere: **Python 3**. Fixed problems only. No live "judge picks a problem" during the 5 minutes (see the end).

@@ -64,7 +64,10 @@ function buildSnapshot(): DojoSnapshot {
     language,
     languageSupported: supported,
     testResult: adapter.readTestResult(),
-    attempt: { edited: isEdited(attempt, code, language), unlocked: isUnlocked(attempt, code, language) },
+    attempt:
+      adapter.readsCode === false
+        ? { edited: !!attempt?.unlocked, unlocked: !!attempt?.unlocked }
+        : { edited: isEdited(attempt, code, language), unlocked: isUnlocked(attempt, code, language) },
     openedHints: adapter.readOpenedHints(raw?.id ?? ''),
     updatedAt: Date.now(),
   };
@@ -113,6 +116,9 @@ function trackAttempt(): void {
   const run = adapter.runState();
   const state = observe(before, { code, language, running: run?.running ?? false, score: run?.score ?? '', now: Date.now() });
   if (!run && isEdited(state, code, language)) state.unlocked = true;
+  // No editor access (HackerRank): the first finished run of their own counts as trying it first.
+  const noCode = adapter.readsCode === false;
+  if (noCode && state.runs > 0) state.unlocked = true;
   attempts.set(key, state);
   if (state.starter !== before.starter || state.unlocked !== before.unlocked) {
     void chrome.storage.local.set({ [key]: { starter: state.starter, unlocked: state.unlocked } });
@@ -121,9 +127,9 @@ function trackAttempt(): void {
   // "p/t" with a trailing "!" when a required check failed.
   const score = /^(\d+)\/(\d+)(!?)$/.exec(run?.score ?? '');
   const failing = !!score && (Number(score[1]) < Number(score[2]) || !!score[3]);
-  const open = isUnlocked(state, code, language);
+  const open = noCode ? state.unlocked : isUnlocked(state, code, language);
   setCoachState({ locked: !open, failedRun: open && failing && state.runs ? `${key}#${state.runs}` : '' });
-  const status = `${key}|${isEdited(state, code, language)}|${open}`;
+  const status = `${key}|${noCode ? state.unlocked : isEdited(state, code, language)}|${open}`;
   if (status !== lastAttemptStatus) {
     lastAttemptStatus = status;
     scheduleSend();

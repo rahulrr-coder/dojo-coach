@@ -32,4 +32,7 @@ export interface SiteAdapter {
   languageFromPage(): string | null; // raw text, used after Monaco's language id
   runState(): RunState | null; // null = can't tell
   regions(): Regions; // what the scan points at
+  // false = we never read the editor here (HackerRank blocks extensions from it). Try-first then
+  // unlocks after the student's first run, and the coach works from the problem and test results.
+  readsCode?: false;
 }

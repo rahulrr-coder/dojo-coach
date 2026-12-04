@@ -187,8 +187,19 @@ export async function signOut(): Promise<void> {
 // Calls back whenever the session changes (this or another panel). Returns an unsubscribe.
 export function onAuthChange(cb: (s: Session | null) => void): () => void {
   if (supabase) {
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => cb(fromSupabase(s)));
-    return () => data.subscription.unsubscribe();
+    const client = supabase;
+    const { data } = client.auth.onAuthStateChange((_event, s) => cb(fromSupabase(s)));
+    // Supabase only tells this page; a sign-in from another tab's panel shows up as a storage change.
+    const onStore = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === 'local' && Object.keys(changes).some((k) => k.startsWith('sb-'))) {
+        void client.auth.getSession().then(({ data: d }) => cb(fromSupabase(d.session)));
+      }
+    };
+    chrome.storage.onChanged.addListener(onStore);
+    return () => {
+      data.subscription.unsubscribe();
+      chrome.storage.onChanged.removeListener(onStore);
+    };
   }
   const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
     if (area === 'local' && changes[SESSION_KEY]) cb(readSession(changes[SESSION_KEY].newValue));

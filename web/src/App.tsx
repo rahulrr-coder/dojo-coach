@@ -5,8 +5,9 @@ import SignIn from './views/SignIn';
 import Progress from './views/Progress';
 import Profile from './views/Profile';
 import Landing from './views/Landing';
+import Squads from './views/Squads';
 
-export type View = 'signin' | 'progress' | 'profile';
+export type View = 'signin' | 'progress' | 'squads' | 'profile';
 
 export default function App() {
   if (!supabase) return <MissingEnv />;
@@ -65,9 +66,12 @@ function Shell() {
             </button>
           )}
           {session && (
-            <nav aria-label="Pages" className="tabs" style={{ '--tab': current === 'profile' ? 1 : 0 } as React.CSSProperties}>
+            <nav aria-label="Pages" className="tabs" style={{ '--tab': current === 'profile' ? 2 : current === 'squads' ? 1 : 0 } as React.CSSProperties}>
               <button type="button" aria-current={current === 'progress' ? 'page' : undefined} onClick={() => setView('progress')}>
                 Progress
+              </button>
+              <button type="button" aria-current={current === 'squads' ? 'page' : undefined} onClick={() => setView('squads')}>
+                Squads
               </button>
               <button type="button" aria-current={current === 'profile' ? 'page' : undefined} onClick={() => setView('profile')}>
                 Profile
@@ -97,6 +101,8 @@ function Shell() {
               )
             ) : current === 'profile' ? (
               <Profile session={session} />
+            ) : current === 'squads' ? (
+              <Squads userId={session.user.id} />
             ) : (
               <Progress />
             )}

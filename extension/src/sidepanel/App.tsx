@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { BUILD_ID, BUILD_LABEL } from '../shared/build';
 import { Coach } from './Coach';
 import { WinCard } from './WinCard';
-import { failureSignature } from '../shared/nextStep';
 import { allPassed, showWin } from '../shared/skill';
 import { DEFAULT_DEMO_MODE, firstDelay, timeUntil } from '../shared/resolve';
 import { useChallengeMemory } from './useMemory';
@@ -47,13 +46,10 @@ export function App() {
   const session = useSession();
   // One theme per site, picked from the page (the demo switcher can override it).
   const { skin, override } = useApplySkin(snapshot?.site);
-  const sig = snapshot ? failureSignature(snapshot) : '';
-  const pillSig = useRef('');
   const mainRef = useRef<HTMLElement | null>(null);
   const closedRef = useRef(false); // set synchronously, so a late size report can't reopen a closed frame
 
   const setView = (next: 'full' | 'pill') => {
-    if (next === 'pill') pillSig.current = sig; // a new run after this moment reopens the panel
     setViewState(next);
     sendLayout(next);
   };
@@ -126,14 +122,6 @@ export function App() {
   useEffect(() => {
     if (session && profile) void syncProfile(profile);
   }, [profile?.skillLevel, profile?.displayName]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // While the student fixes their code, a new test run brings the panel back by itself.
-  useEffect(() => {
-    if (view === 'pill' && sig !== pillSig.current) {
-      setViewState('full');
-      sendLayout('full');
-    }
-  }, [view, sig]);
 
   useEffect(() => {
     // Ask the active tab's content script for its current state.

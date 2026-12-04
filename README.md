@@ -131,6 +131,14 @@ npm run dev
 
 What is stored: exactly what the extension already syncs (see Privacy): the profile (display name, skill level) and one row per solved problem (site, problem id, title, when, language, hints used, deepest hint level, solved without hints, runs, time to solve). Never code, hints' text or coach replies. The web app has no server of its own; it talks only to Supabase, with the public anon key, and row-level security limits every read and write to your own rows.
 
+## Squads and leaderboards
+
+The web app has a **Squads** tab. Create a squad and share its 6-letter code, or join with someone else's code (up to 50 members, 10 squads owned per student). Each squad has a leaderboard, and there is an optional global top 20 (off by default: turn on "Show my name and points on the global board").
+
+Each problem counts once: 3 points if solved on your own, 2 with a light hint, 1 with a level 2 hint, 0.5 with level 3. It rewards solving on your own, not using hints. Other students see only your display name and scores, never problems, code or emails.
+
+Setup: run `supabase/migrations/20261204_squads.sql` once in the Supabase SQL editor.
+
 ## Privacy
 
 - Code, test results and attempt history live in `chrome.storage.local` in the student's browser.

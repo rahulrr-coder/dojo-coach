@@ -1,0 +1,19 @@
+/* Dojo ink theme: tokens copied from extension/src/shared/skins.ts (Dojo skin) and extension/src/sidepanel/styles.css. */
+:root {
+  --ink: #0e0d13;
+  --fg: #f4f2f7;
+  --muted: #9c98a8;
+  --red: #ef3837;
+  --gold: #f0b847;
+  --font-head: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--fg);
+  font-family: var(--font-body);
+}

@@ -3,6 +3,7 @@
 // docs/PLAN-v3.md. This proves the wiring and the text parsing; it does NOT prove the real site's selectors.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { hackerrankAdapter, parseHackerRankResult, parseHackerRankStatement } from '../content/sites/hackerrank';
+import { fromSaved, isEdited, isUnlocked, observe, STARTER_DELAY_MS } from '../shared/attempt';
 
 const BLOCKS = new Set(['DIV', 'P', 'H1', 'H2', 'H3', 'PRE', 'LI', 'UL']);
 function textOf(node: Node): string {
@@ -146,6 +147,39 @@ describe('HackerRank adapter: results', () => {
 
   it('does not take the statement for a result', () => {
     expect(hackerrankAdapter.readTestResult()).toBeNull();
+  });
+
+  it('finds a passing result even when an empty .challenge-response precedes it, and unlocks try-first', () => {
+    const starter = 'def simpleArraySum(ar):\n    # Write your code here\n';
+    const own = 'def simpleArraySum(ar):\n    return sum(ar)\n';
+    document.body.insertAdjacentHTML('beforeend', result(''));
+    let state = fromSaved(undefined);
+    let now = 10_000;
+    // Starter settles over STARTER_DELAY_MS with empty .challenge-response.
+    let run = hackerrankAdapter.runState()!;
+    state = observe(state, { code: starter, language: 'python', running: run.running, score: run.score, now });
+    now += STARTER_DELAY_MS;
+    run = hackerrankAdapter.runState()!;
+    state = observe(state, { code: starter, language: 'python', running: run.running, score: run.score, now });
+    expect(isEdited(state, starter, 'python')).toBe(false);
+
+    // Student edits code.
+    now += 500;
+    state = observe(state, { code: own, language: 'python', running: false, score: '', now });
+    expect(isEdited(state, own, 'python')).toBe(true);
+    expect(isUnlocked(state, own, 'python')).toBe(false);
+
+    // Student runs code -> "Congratulations, you passed the sample test case." appears in a second .challenge-response.
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      result('<p>Congratulations, you passed the sample test case.</p><div>Sample Test case 0</div>'),
+    );
+    now += 500;
+    run = hackerrankAdapter.runState()!;
+    expect(run).toEqual({ running: false, score: '1/1' });
+    state = observe(state, { code: own, language: 'python', running: run.running, score: run.score, now });
+    expect(isEdited(state, own, 'python')).toBe(true);
+    expect(isUnlocked(state, own, 'python')).toBe(true);
   });
 });
 

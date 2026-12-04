@@ -23,11 +23,11 @@ export const HACKERRANK_SELECTORS = {
 const SEL = HACKERRANK_SELECTORS;
 const MAX_STATEMENT_CHARS = 8000;
 
-// First line of a result. "Congratulations!..." (sample cases or whole submission passed) counts as passed.
+// First line of a result. "Congratulations..." (sample cases or whole submission passed) counts as passed.
 const VERDICT_RE =
-  /^(Compilation error|Compile error|Wrong Answer|Runtime Error|Terminated due to timeout|Time ?limit exceeded|Congratulations!?.*)$/i;
+  /^(Compilation error|Compile error|Wrong Answer|Runtime Error|Terminated due to timeout|Time ?limit exceeded|Congratulations\b.*|Accepted)$/i;
 const COUNT_RE = /(\d+)\s*(?:\/|out of)\s*(\d+)\s*(?:test ?cases?|tests)/i;
-const RUNNING_RE = /^\s*(Processing|Running|Compiling|Submitting)(\.{1,3}|…)?\s*$/i;
+const RUNNING_RE = /^\s*(Processing|Running|Compiling|Submitting|Evaluating)(\.{1,3}|…)?\s*$/i;
 const LANGUAGE_RE =
   /^(Python ?\d*(?:\.\d+)*|PyPy ?\d*|C\+\+ ?\d*|C ?\d*|C#|Java ?\d*|JavaScript(?: \(Node\.js\))?|TypeScript|Go|Rust|Kotlin|Swift|Ruby|PHP|Scala|Perl|Bash|R|Haskell|Dart)$/i;
 
@@ -184,8 +184,11 @@ function readChallenge(): Challenge | null {
 
 // The result area: the candidate selectors, else the block around a lone verdict line.
 function resultText(): string {
-  const panel = visible(SEL.result);
-  if (panel && parseHackerRankResult(innerText(panel))) return innerText(panel);
+  for (const el of document.querySelectorAll(SEL.result)) {
+    if (!isVisible(el) || insideEditor(el)) continue;
+    const text = innerText(el);
+    if (parseHackerRankResult(text)) return text;
+  }
   const node = findText((t) => VERDICT_RE.test(t.trim()));
   let el = node?.parentElement ?? null;
   // Climb to the first block that holds more than the verdict line itself (the message, the cases).

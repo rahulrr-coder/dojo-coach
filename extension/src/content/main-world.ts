@@ -13,10 +13,14 @@ interface ModelLike {
   getValue: () => string;
   getLanguageId?: () => string;
 }
+interface EditorLike {
+  getModel?: () => ModelLike | null;
+  getDomNode?: () => HTMLElement | null;
+}
 interface MonacoLike {
   editor?: {
     getModels?: () => ModelLike[];
-    getEditors?: () => Array<{ getModel?: () => ModelLike | null }>; // newer Monaco builds
+    getEditors?: () => EditorLike[]; // newer Monaco builds
   };
 }
 
@@ -33,15 +37,32 @@ function onWorkout(): boolean {
   return isPracticeUrl(location.href);
 }
 
-// More than one model can exist (LeetCode and HackerRank keep extra ones). Prefer the model of the
-// visible editor when Monaco exposes editors; else the first with code in one of our languages;
-// else the first model, as before.
+function isEditorVisible(e: EditorLike): boolean {
+  const dom = e.getDomNode?.();
+  return !dom || dom.getClientRects().length > 0;
+}
+
+function isOurs(m: ModelLike): boolean {
+  return OURS.has((m.getLanguageId?.() ?? '').toLowerCase());
+}
+
+// More than one model or editor can exist (LeetCode and HackerRank keep extra ones). Prefer a
+// visible editor with code in one of our languages, else any visible editor, else models.
 function pickModel(monaco: MonacoLike | undefined): ModelLike | undefined {
   const editor = monaco?.editor;
   const models = editor?.getModels?.() ?? [];
-  const attached = editor?.getEditors?.()[0]?.getModel?.();
+  const editors = editor?.getEditors?.() ?? [];
+  const visibleModels = editors
+    .filter(isEditorVisible)
+    .map((e) => e.getModel?.())
+    .filter((m): m is ModelLike => !!m);
+  const attached =
+    visibleModels.find((m) => m.getValue().trim() !== '' && isOurs(m)) ??
+    visibleModels.find(isOurs) ??
+    visibleModels[0] ??
+    editors[0]?.getModel?.();
   if (attached) return attached;
-  const ours = models.find((m) => m.getValue().trim() !== '' && OURS.has((m.getLanguageId?.() ?? '').toLowerCase()));
+  const ours = models.find((m) => m.getValue().trim() !== '' && isOurs(m));
   return ours ?? models[0];
 }
 

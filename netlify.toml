@@ -1,0 +1,19 @@
+# Netlify builds only the web app in web/ (the extension and backend are not deployed).
+# Every push to main redeploys. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (anon key only)
+# in the Netlify project's environment variables; they are baked in at build time.
+[build]
+  base = "web"
+  command = "npm ci && npm run build"
+  publish = "dist"
+  # Skip a deploy when a commit doesn't touch web/.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Content-Type-Options = "nosniff"

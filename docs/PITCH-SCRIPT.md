@@ -17,7 +17,7 @@ I asked a senior engineer, ex-Microsoft and now a solutions architect where I wo
 So every hour a student spends on Dojo has to count.
 
 **[Slide 3: What we heard]** (1:10, 40 s)
-I've been on Dojo since my first year, so I know this loop from the inside. To check it wasn't just us, we spoke to more than 25 students across 4 campuses. ↵
+I've been on Dojo since my first year, so I know this loop from the inside. To check it wasn't just us, we spoke to more than 50 students across 5 campuses. ↵
 Everyone agrees DSA matters. But many skip the thinking: copy the question, paste it into an AI chat, memorise the answer, clear the belt. ↵
 The belt gets cleared. The skill never gets built. And it shows in the interview.
 

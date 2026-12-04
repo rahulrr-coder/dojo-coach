@@ -4,7 +4,7 @@ Deck: https://claude.ai/artifact/YNaLchvpH8bcmz38wjPw8D (Rahul's lines are in ea
 
 | Time | Who | What | Marks it earns |
 |---|---|---|---|
-| 0:00–3:40 | Rahul | Slides 1–6: cover → the Dojo belt is the real gatekeeper (with the ex-Microsoft line) → what we heard (25+ students, 4+ campuses) → mentors and the two kinds of stuck → the coach → live today | Problem statement 15, Problem–solution fit 20, Innovation 10, Presentation 5 |
+| 0:00–3:40 | Rahul | Slides 1–6: cover → the Dojo belt is the real gatekeeper (with the ex-Microsoft line) → what we heard (50+ students, 5+ campuses) → mentors and the two kinds of stuck → the coach → live today | Problem statement 15, Problem–solution fit 20, Innovation 10, Presentation 5 |
 | 3:40–9:00 | Vishal | Live demo (below) | Functionality 20, Technical 20, UI/UX 5, Deployment 5 |
 | 9:00–10:10 | Rahul | Slides 7–8: free for Kalvium + plans → roadmap and the ask | Innovation, Presentation |
 | 10:10–15:00 | Rahul (Vishal for tech) | Q&A, close on time | |

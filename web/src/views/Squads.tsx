@@ -176,6 +176,7 @@ export default function Squads({ userId }: { userId: string }) {
   return (
     <div className="sq">
       <h1>Squads</h1>
+      {/* Creating a squad is Kalvium-only (the database says so); anyone can join with a code. */}
       <p className="faint sq-lead">Study with friends. Members of a squad see each other&apos;s name and points, never problems, code or emails.</p>
 
       <details className="sq-how">

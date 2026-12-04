@@ -164,7 +164,7 @@ export interface BoardRow {
 }
 
 // The database raises plain sentences ('Squad not found'); keep those, hide anything technical.
-const SQUAD_MESSAGES = ['Squad not found', 'Squad is full', 'Not a member', 'You can own at most 10 squads'];
+const SQUAD_MESSAGES = ['Squad not found', 'Squad is full', 'Not a member', 'You can own at most 10 squads', 'Only Kalvium accounts can create squads', 'Only Kalvium accounts can use mentor tools', 'Not your squad', 'You cannot remove yourself'];
 function squadError(message: string): Error {
   const known = SQUAD_MESSAGES.find((m) => message.includes(m));
   return new Error(known ?? friendlyDataError(message));
@@ -240,4 +240,67 @@ export async function setLeaderboardOptIn(userId: string, optIn: boolean): Promi
   const { data, error } = await client().from('profiles').update({ leaderboard_opt_in: optIn }).eq('id', userId).select('id');
   if (error) throw squadError(error.message);
   if (!data || data.length === 0) throw new Error('Save your display name on the Profile page first.');
+}
+
+// ---------- Kalvium mentors ----------
+// Display names and solve counts only (never email, code or problem titles). The database enforces
+// access (is_kalvium() + squad ownership); this helper only decides whether to show the tab.
+
+export const isKalviumEmail = (email: string | null | undefined): boolean => /@kalvium\.(community|com)$/i.test((email ?? '').trim());
+
+export interface MentorSquad {
+  id: string;
+  name: string;
+  code: string;
+  members: number;
+  solvesTotal: number;
+  solves7d: number;
+  unaidedShare: number; // 0 to 1
+}
+
+export interface MentorMember {
+  userId: string;
+  name: string;
+  points: number;
+  solved: number;
+  unaided: number;
+  solves7d: number;
+  lastSolvedAt: Date | null;
+  bySite: { dojo: number; leetcode: number; hackerrank: number };
+}
+
+const asNum = (x: unknown) => num(typeof x === 'string' ? Number(x) : x);
+
+export async function mentorOverview(): Promise<MentorSquad[]> {
+  const data = await rpc('mentor_overview');
+  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+    id: String(r.squad_id),
+    name: typeof r.squad_name === 'string' ? r.squad_name : 'Squad',
+    code: typeof r.code === 'string' ? r.code : '',
+    members: asNum(r.members),
+    solvesTotal: asNum(r.solves_total),
+    solves7d: asNum(r.solves_7d),
+    unaidedShare: Math.min(1, Math.max(0, asNum(r.unaided_share))),
+  }));
+}
+
+export async function mentorSquadMembers(squadId: string): Promise<MentorMember[]> {
+  const data = await rpc('mentor_squad_members', { p_squad: squadId });
+  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => {
+    const site = (r.by_site ?? {}) as Record<string, unknown>;
+    return {
+      userId: String(r.user_id),
+      name: typeof r.display_name === 'string' && r.display_name ? r.display_name : 'Student',
+      points: asNum(r.points),
+      solved: asNum(r.solved),
+      unaided: asNum(r.unaided),
+      solves7d: asNum(r.solves_7d),
+      lastSolvedAt: typeof r.last_solved_at === 'string' ? new Date(r.last_solved_at) : null,
+      bySite: { dojo: asNum(site.dojo), leetcode: asNum(site.leetcode), hackerrank: asNum(site.hackerrank) },
+    };
+  });
+}
+
+export async function mentorRemoveMember(squadId: string, userId: string): Promise<void> {
+  await rpc('mentor_remove_member', { p_squad: squadId, p_user: userId });
 }

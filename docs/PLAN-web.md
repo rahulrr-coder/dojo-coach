@@ -82,17 +82,17 @@ web/
 
 ## Tasks
 
-### W0. Scope note and scaffold
+### W0. Scope note and scaffold ✅ done
 - CLAUDE.md: under "Out of scope", add "except the student's own profile web app in `web/` (docs/PLAN-web.md, approved by Rahul 4 Dec)". Under "Architecture", add a `web/` line. Session-log line.
 - Scaffold `web/` (by hand or `npm create vite@5 web -- --template react-ts`, then trim the template to the layout above, pin versions as in Tech). `.gitignore` (`node_modules/`, `dist/`, `.env`, `.env.local`), `.env.example`.
 - `npm run build` and `npm test` pass (one trivial test is fine at this point).
 
-### W1. Supabase client and session
+### W1. Supabase client and session ✅ done
 - `src/supabase.ts` as in Tech.
 - `App.tsx`: `getSession()` on load, `onAuthStateChange` subscription (unsubscribe on unmount), a loading state while the first session read is pending (no flash of the sign-in screen).
 - The missing-env screen.
 
-### W2. `api.ts`: every Supabase call, one file
+### W2. `api.ts`: every Supabase call, one file ✅ done
 Functions, each returning plain data and throwing an `Error` with a readable message (use `friendlyAuthError` for auth):
 - `signIn(email, password)`, `signUp(email, password, displayName)` (display name in `options.data.display_name`; Supabase answers a sign-up for an existing email with a user that has **no identities** and no session: treat that as "That email already has an account."), `signOut()`.
 - `loadProfile(userId)` → `{ displayName, skillLevel } | null`.
@@ -101,12 +101,12 @@ Functions, each returning plain data and throwing an `Error` with a readable mes
 - `deleteMyProgress(userId)` → delete from `solved` (RLS limits it to the user) then delete the `profiles` row.
 - Tests (`__tests__/api.test.ts`): mock the client module with `vi.mock` (see `extension/src/__tests__/supabaseAuth.test.ts` for a working fake). Check: the upsert sends exactly those four profile fields; `loadSolved` maps nulls; the no-identities sign-up throws the "already has an account" message; a wrong password maps to "Wrong email or password."
 
-### W3. Sign-in screen
+### W3. Sign-in screen ✅ done
 - Email, password (min 6, `autocomplete` set), display name (only shown for Create account). Two buttons: Sign in, Create account. Inline error. Disabled while busy.
 - One line under the form: "Same account as the Dojo Coach extension. Only your name, skill level and solved problems are stored. Never your code."
 - No "forgot password" link (see Not in scope); instead the line "Forgot it? Ask the team to reset it."
 
-### W4. Progress page (the default view when signed in)
+### W4. Progress page (the default view when signed in) ✅ done
 - `lib/stats.ts`: `summarise(rows)` → `{ counts: { dojo, leetcode, hackerrank }, languages: [{ language, solved, unaided, hintsPerProblem, avgMaxLevel }], total, unaidedTotal }`, languages sorted by solved desc then name. Unit-test it with a hand-made list (mixed sites, languages, an unknown language, zero hints, a null language).
 - Top: three site tiles with the counts (site name, number). A line "N solved, M on your own".
 - "By language" table (Language, Solved, On your own, Hints per problem, Deepest hint (avg)). Labels from `LANGUAGE_LABELS`; unknown languages shown as recorded.
@@ -114,24 +114,35 @@ Functions, each returning plain data and throwing an `Error` with a readable mes
 - Empty state (no rows): "No solved problems yet. Solve one with the extension open and it shows up here."
 - Errors loading (offline, RLS): one readable line and a Retry button, never a blank page.
 
-### W5. Profile page
+### W5. Profile page ✅ done
 - Display name field and the 3-way skill control with the blurbs, a Save button, "Saved" confirmation, inline errors. Prefill from `loadProfile`, else from user metadata / email.
 - Email shown read-only.
 - A short note: "The extension uses this skill level the next time you open its panel."
 - "Delete my progress" at the bottom: inline confirm ("This removes your solved problems and profile from your account. Your code was never stored. This can't be undone." + Delete / Cancel). After deleting, reload the data. Then the note about full account deletion.
 - Sign out button.
 
-### W6. Polish and checks
+### W6. Polish and checks ✅ done
 - Responsive check at 375 px and 1280 px (layout, no horizontal scroll), keyboard-only pass (tab order, focus visible, Enter submits forms).
 - Loading states on each fetch; no layout jump when data arrives (reserve space).
 - `npm run build` has no TypeScript errors, `npm test` passes.
 - Privacy check: `grep -ri service_role web/src web/dist` finds nothing; the only network calls are to the Supabase URL (check the DevTools Network tab in `npm run preview`).
 
-### W7. Docs and PR
+### W7. Docs and PR ✅ done
 - README: a "Web app" section: what it shows, how to run (`cd web && npm install`, copy the two values from `extension/.env` into `web/.env`, `npm run dev`), that it uses the same account as the extension, what is stored (same list as the privacy section) and that nothing else is.
 - This file: tick each task as done, and add "What was verified" (what you checked by running it, what you could not).
 - CLAUDE.md session-log line.
 - Open the PR (see "How an agent should work"). PR title: `Web app: profile and progress (W0–W7)`.
+
+## What was verified (4 Dec 2026, `feat/web-profile`)
+
+Checked by running it:
+- `cd web && npm test` (15 tests: `api.ts` against a fake client, `summarise`, labels and dates, error messages) and `npm run build` (no TypeScript errors) pass.
+- The built app in headless Chromium against a **faked** Supabase (every `*.supabase.co` request intercepted and answered by a script with 27 made-up solves): keyboard-only sign-in (Tab order, Enter submits, focus outline visible), "Wrong email or password." for a bad password, the 6-character message for a 3-character one; progress tiles, totals and the language table match the data (unknown language shown as recorded, a null language as "Unknown"); 20 recent solves, then Show more; both filters; profile prefill from user metadata, Save upserts exactly `id, display_name, skill_level, updated_at` with the name trimmed; Delete sends a `solved` delete then a `profiles` delete and the progress page then shows the empty state; Sign out returns to sign-in and the next sign-in lands on Progress; a failed load shows one readable line and a Retry button.
+- 375 px: one column, `scrollWidth` = viewport width on Progress and Profile (no sideways scroll). 1280 px: centred, max 880 px.
+- No request left the page except to the Supabase URL. `grep -ri service_role web/src web/dist` finds nothing.
+
+Not checked (needs the real project keys in `web/.env`):
+- Sign-in and sign-up against the real Supabase project, real RLS on `profiles` and `solved` (including that the deletes are allowed by the policies), and that the extension picks up a skill level changed on the web (acceptance steps 2–4 and 7).
 
 ## Hosting (not needed for the PR)
 Local (`npm run dev`) is enough to review. Later it can go on any static host (Netlify, Vercel, Cloudflare Pages) with the same two env vars at build time. Because email confirmation is off and there's no magic link, Supabase needs no redirect URL setup. If password reset by email is added later, set the Site URL in Supabase Auth settings first.

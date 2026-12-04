@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from './supabase';
+import SignIn from './views/SignIn';
+import Progress from './views/Progress';
+import Profile from './views/Profile';
+
+export type View = 'signin' | 'progress' | 'profile';
+
+export default function App() {
+  if (!supabase) return <MissingEnv />;
+  return <Shell />;
+}
+
+function MissingEnv() {
+  return (
+    <main className="page">
+      <p role="alert" className="setup">
+        Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in web/.env
+      </p>
+    </main>
+  );
+}
+
+function Shell() {
+  // undefined = the first session read is still pending (no flash of the sign-in screen).
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [view, setView] = useState<View>('progress');
+
+  useEffect(() => {
+    let live = true;
+    supabase!.auth.getSession().then(({ data }) => {
+      if (live) setSession(data.session);
+    });
+    const { data } = supabase!.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      if (!next) setView('progress'); // the next sign-in lands on progress again
+    });
+    return () => {
+      live = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Signed out always shows sign-in; signing in lands on progress.
+  const current: View = session ? (view === 'signin' ? 'progress' : view) : 'signin';
+
+  return (
+    <>
+      <header className="top">
+        <div className="top-inner">
+          <span className="brand">
+            <img src="/favicon.png" alt="" width={28} height={28} />
+            <span>Dojo Coach</span>
+          </span>
+          {session && (
+            <nav aria-label="Pages" className="tabs" style={{ '--tab': current === 'profile' ? 1 : 0 } as React.CSSProperties}>
+              <button type="button" aria-current={current === 'progress' ? 'page' : undefined} onClick={() => setView('progress')}>
+                Progress
+              </button>
+              <button type="button" aria-current={current === 'profile' ? 'page' : undefined} onClick={() => setView('profile')}>
+                Profile
+              </button>
+              <span className="tab-line" aria-hidden="true" />
+            </nav>
+          )}
+        </div>
+      </header>
+      <main className="page">
+        {session === undefined ? (
+          <p className="faint" aria-live="polite">
+            Loading…
+          </p>
+        ) : (
+          <div className="view" key={session ? current : 'signin'}>
+            {!session ? <SignIn /> : current === 'profile' ? <Profile session={session} /> : <Progress />}
+          </div>
+        )}
+      </main>
+    </>
+  );
+}

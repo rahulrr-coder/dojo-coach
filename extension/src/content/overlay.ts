@@ -17,8 +17,8 @@ const CSS = `
 :host { all: initial; --dc-ink: #0E0D13; --dc-accent: #EF3837; --dc-second: #F0B847; --dc-on-accent: #FFFFFF; }
 .frame {
   position: fixed; z-index: 2147483000; display: none; overflow: hidden;
-  border-radius: 22px; border: 1px solid rgba(255,255,255,.08);
-  box-shadow: 0 2px 0 rgba(255,255,255,.04) inset, 0 28px 90px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--dc-second) 14%, transparent), 0 0 48px color-mix(in srgb, var(--dc-accent) 10%, transparent);
+  border-radius: 22px; border: 1px solid rgba(255,255,255,.1);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.05), 0 28px 90px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--dc-second) 14%, transparent), 0 0 48px color-mix(in srgb, var(--dc-accent) 10%, transparent);
   transform-origin: top right;
   transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease, border-radius .25s ease;
 }

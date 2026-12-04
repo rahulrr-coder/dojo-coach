@@ -9,8 +9,8 @@
   --panel: var(--ink);
   --on-accent: #ffffff;
   --bg: transparent;
-  --surface: rgba(255, 255, 255, 0.05);
-  --surface-2: rgba(255, 255, 255, 0.08);
+  --surface: color-mix(in srgb, var(--ink) 95%, #ffffff);
+  --surface-2: color-mix(in srgb, var(--ink) 92%, #ffffff);
   --fg: #f4f2f7;
   --muted: #9c98a8;
   --faint: #6f6c7a;
@@ -69,6 +69,7 @@ body {
 
 #root {
   min-height: 100vh;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 
@@ -227,14 +228,15 @@ button:disabled {
 }
 
 button.primary {
-  background: var(--red);
-  border-color: var(--red);
+  background: linear-gradient(135deg, var(--red), color-mix(in srgb, var(--red) 90%, #ffffff));
+  border-color: color-mix(in srgb, var(--red) 85%, #ffffff);
   color: var(--on-accent);
   font: 600 14px/1.3 var(--font-head);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px color-mix(in srgb, var(--red) 28%, transparent);
 }
 
 button.primary:hover:not(:disabled) {
-  background: var(--red-dark);
+  background: linear-gradient(135deg, var(--red-dark), color-mix(in srgb, var(--red-dark) 88%, #ffffff));
   border-color: var(--red-dark);
 }
 

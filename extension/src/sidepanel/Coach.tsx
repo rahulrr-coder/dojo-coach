@@ -312,11 +312,9 @@ export function Coach({
       <section className="coach">
         <div className="intro">
           <p className="intro-title">Give it a try first.</p>
-          <p className="intro-sub">
-            {snapshot.site === 'hackerrank'
-              ? "Write your code and run it. HackerRank doesn't let extensions see your code, so I'll coach from the problem and the test results."
-              : "Write your own code and run the tests. If you're still stuck, I'm here."}
-          </p>
+          {snapshot.site !== 'hackerrank' && (
+            <p className="intro-sub">Write your own code and run the tests. If you're still stuck, I'm here.</p>
+          )}
         </div>
         <ul className="try-steps">
           {snapshot.site === 'hackerrank' ? (

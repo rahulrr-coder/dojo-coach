@@ -492,3 +492,6 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--mist-2); bo
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
 }
+
+/* The logo is the home button. */
+button.brand { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }

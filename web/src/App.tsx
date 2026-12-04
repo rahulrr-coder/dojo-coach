@@ -60,10 +60,19 @@ function Shell() {
     <>
       <header className="top">
         <div className="top-inner">
-          <span className="brand">
+          <button
+            type="button"
+            className="brand"
+            aria-label="Dojo Coach home"
+            onClick={() => {
+              if (session) setView('progress');
+              else setOutView('landing');
+              window.scrollTo(0, 0);
+            }}
+          >
             <img src="/favicon.png" alt="" width={28} height={28} />
             <span>Dojo Coach</span>
-          </span>
+          </button>
           {!session && session !== undefined && (
             <button type="button" className="btn-text top-signin" onClick={() => setOutView(outView === 'signin' ? 'landing' : 'signin')}>
               {outView === 'signin' ? 'About Dojo Coach' : 'Sign in'}

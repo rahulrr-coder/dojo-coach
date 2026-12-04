@@ -1343,6 +1343,31 @@ html[data-mode='overlay'] .header {
     transform: scale(0.6);
   }
 }
+.win-nudge {
+  margin-top: 14px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+  color: var(--fg);
+  font: 600 13px/1.3 var(--font-body);
+  cursor: pointer;
+  animation: win-nudge-in 400ms ease-out 900ms both;
+}
+.win-nudge:hover {
+  background: color-mix(in srgb, var(--gold) 20%, transparent);
+}
+@keyframes win-nudge-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.web-link {
+  display: block;
+  margin-top: 18px;
+  font: 600 14px/1.4 var(--font-body);
+  color: var(--gold);
+  text-underline-offset: 3px;
+}
 .win-saved {
   margin-top: 10px;
   font: 400 11px/1.4 var(--font-mono);
@@ -1729,4 +1754,8 @@ html[data-mode='overlay'] .header {
 }
 .brand .mark {
   flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .win-nudge { animation: none; }
 }

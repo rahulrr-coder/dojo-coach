@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CLOUD, loadRemoteSolved, signIn, signOut, signUp, type Session } from '../shared/auth';
 import { LANGUAGE_LABELS, normalizeLanguage } from '../shared/language';
+import { WEB_URL } from '../shared/config';
 import { SKILL_BLURBS, SKILL_LABELS, SKILL_LEVELS, saveProfile, type Profile as ProfileData } from '../shared/profile';
 import { SITE_LABELS, SITES } from '../shared/site';
 import { loadSolvedRecords, solvedStats, type SolvedStats } from '../shared/solved';
@@ -152,6 +153,11 @@ export function Profile({
 
       {session && (
         <>
+          {WEB_URL && (
+            <a className="web-link" href={WEB_URL} target="_blank" rel="noopener noreferrer">
+              See your progress on the web
+            </a>
+          )}
           <button type="button" className="ghost" onClick={() => void signOut()}>
             Sign out
           </button>

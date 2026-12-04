@@ -7,7 +7,7 @@ import { parseLayoutMessage } from '../shared/layoutMessage';
 import { fullBox, pillBox, type Box } from '../shared/overlayGeometry';
 import { isPracticeUrl, siteForHost } from '../shared/paths';
 import type { Site } from '../shared/site';
-import { isSkinOverride, overlayVars, SKIN_OVERRIDE_KEY, skinFor, type Skin, type SkinOverride } from '../shared/skins';
+import { overlayVars, skinFor, type Skin } from '../shared/skins';
 import { reducedMotion as scanReduced, runScan, type ScanInfo } from './scan';
 
 export const ROOT_ID = 'dojo-coach-root';
@@ -104,11 +104,9 @@ let syncTimer: number | undefined;
 let scanning = false;
 const scanned = new Set<string>(); // challenge ids whose sweep already played
 let scanInfo: (() => ScanInfo) | null = null;
-// The skin follows the site (and, in demo mode, the panel's skin switcher: `dc:skinOverride`).
+// The skin follows the site automatically.
 let pageSite: Site = 'dojo';
-let override: SkinOverride = null;
 let skin: Skin = skinFor(pageSite);
-let storageListener: ((c: Record<string, chrome.storage.StorageChange>, area: string) => void) | null = null;
 // From the "try it first" tracker: locked until own code was run; `failedRun` names a failing run.
 let coach = { locked: true, failedRun: '' };
 let seenRun = ''; // failed run the student has already opened or dismissed
@@ -138,17 +136,12 @@ function makeMark(): SVGSVGElement {
   return svg;
 }
 
-// Re-skins everything we draw: the colours, the icon's label and the panel frame's title. Live.
+// Re-skins everything we draw: the colours, the icon's label and the panel frame's title.
 function applySkin(): void {
-  skin = skinFor(pageSite, override);
+  skin = skinFor(pageSite);
   if (host) for (const [name, value] of Object.entries(overlayVars(skin))) host.style.setProperty?.(name, value);
   iconBtn?.setAttribute('aria-label', `Open ${skin.name}`);
   if (iframe) iframe.title = skin.name;
-}
-
-function setOverride(value: unknown): void {
-  override = isSkinOverride(value) ? value : null;
-  applySkin();
 }
 
 export function setCoachState(next: { locked: boolean; failedRun: string }): void {
@@ -341,8 +334,6 @@ function watchEditor(editor: Element | null): void {
 // A left-behind copy removes only what it created, then goes quiet.
 function retire(): void {
   window.clearInterval(syncTimer);
-  if (storageListener) chrome.storage?.onChanged?.removeListener(storageListener);
-  storageListener = null;
   destroyOverlay();
 }
 
@@ -444,17 +435,8 @@ export function syncOverlay(): void {
 export function initOverlay(getScanInfo: () => ScanInfo): void {
   scanInfo = getScanInfo;
   pageSite = siteForHost(location.hostname) ?? 'dojo';
-  override = null;
   skin = skinFor(pageSite);
   document.getElementById(ROOT_ID)?.remove(); // a stale copy left by a reloaded extension
-  // The demo skin switcher (`dc:skinOverride`) re-skins the icon and the next scan live.
-  if (chrome.storage?.local && !storageListener) {
-    void chrome.storage.local.get(SKIN_OVERRIDE_KEY).then((s) => setOverride(s[SKIN_OVERRIDE_KEY]), () => {});
-    storageListener = (changes, area) => {
-      if (area === 'local' && alive() && changes[SKIN_OVERRIDE_KEY]) setOverride(changes[SKIN_OVERRIDE_KEY].newValue);
-    };
-    chrome.storage.onChanged.addListener(storageListener);
-  }
   syncTimer = window.setInterval(syncOverlay, 500);
   syncOverlay();
 }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Dojo Coach",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Coaches students on coding problems (Dojo, LeetCode, HackerRank) without giving them code.",
   "icons": {
     "16": "icons/icon-16.png",

@@ -32,7 +32,10 @@ function Shell() {
     supabase!.auth.getSession().then(({ data }) => {
       if (live) setSession(data.session);
     });
-    const { data } = supabase!.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data } = supabase!.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      if (!next) setView('progress'); // the next sign-in lands on progress again
+    });
     return () => {
       live = false;
       data.subscription.unsubscribe();

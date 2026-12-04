@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { signIn, signOut, type Session } from '../shared/auth';
+import { CLOUD, loadRemoteSolved, signIn, signOut, signUp, type Session } from '../shared/auth';
+import { LANGUAGE_LABELS, normalizeLanguage } from '../shared/language';
 import { SKILL_BLURBS, SKILL_LABELS, SKILL_LEVELS, saveProfile, type Profile as ProfileData } from '../shared/profile';
 import { SITE_LABELS, SITES } from '../shared/site';
-import { solvedCounts, type SolvedCounts } from '../shared/solved';
+import { loadSolvedRecords, solvedStats, type SolvedStats } from '../shared/solved';
 import type { SkillLevel } from './api';
 
 // Display name, skill level, problems solved per platform, sign in / sign out.
@@ -18,26 +19,29 @@ export function Profile({
   onSkill: (level: SkillLevel) => void;
   onBack: () => void;
 }) {
-  const [counts, setCounts] = useState<SolvedCounts | null>(null);
+  const [stats, setStats] = useState<SolvedStats | null>(null);
   const [name, setName] = useState(profile.displayName);
   const [email, setEmail] = useState(profile.email);
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void solvedCounts().then((c) => live && setCounts(c));
+    // This device's solves plus the account's (another machine), counted once per problem.
+    void Promise.all([loadSolvedRecords(), loadRemoteSolved()]).then(([local, remote]) => live && setStats(solvedStats(local, remote)));
     return () => {
       live = false;
     };
-  }, []);
+  }, [session?.userId]);
+  const counts = stats?.counts;
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent, create = false) {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      const s = await signIn(email, name);
+      const s = await (create ? signUp : signIn)(email, password, name);
       await saveProfile({ displayName: s.displayName, email: s.email });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not sign in.');
@@ -71,11 +75,22 @@ export function Profile({
             Email
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} autoComplete="email" />
           </label>
-          {error && <p className="error">{error}</p>}
-          <button type="submit" className="primary" disabled={busy || !email.trim()}>
+          {CLOUD && (
+            <label>
+              Password
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} autoComplete="current-password" />
+            </label>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+          <button type="submit" className="primary" disabled={busy || !email.trim() || (CLOUD && !password)}>
             Sign in
           </button>
-          <p className="profile-note">Saved on this device.</p>
+          {CLOUD && (
+            <button type="button" className="ghost" disabled={busy || !email.trim() || !password} onClick={(e) => void submit(e, true)}>
+              Create account
+            </button>
+          )}
+          <p className="profile-note">{CLOUD ? 'Only your name, skill level and solved problems sync. Never your code.' : 'Saved on this device.'}</p>
         </form>
       )}
 
@@ -106,12 +121,41 @@ export function Profile({
         ))}
       </p>
 
+      {stats && stats.languages.length > 0 && (
+        <>
+          <p className="profile-label">By language</p>
+          <table className="lang-stats">
+            <thead>
+              <tr>
+                <th scope="col">Language</th>
+                <th scope="col">Solved</th>
+                <th scope="col">On your own</th>
+                <th scope="col">Hints / problem</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.languages.map((l) => {
+                const lang = normalizeLanguage(l.language);
+                return (
+                  <tr key={l.language}>
+                    <th scope="row">{lang ? LANGUAGE_LABELS[lang] : l.language}</th>
+                    <td>{l.solved}</td>
+                    <td>{l.unaided}</td>
+                    <td>{(l.hints / l.solved).toFixed(1)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
+
       {session && (
         <>
           <button type="button" className="ghost" onClick={() => void signOut()}>
             Sign out
           </button>
-          <p className="profile-note">Saved on this device. Signing out keeps your progress here.</p>
+          <p className="profile-note">{CLOUD ? 'Synced to your account.' : 'Saved on this device.'} Signing out keeps your progress here.</p>
         </>
       )}
     </section>

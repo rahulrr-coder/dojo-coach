@@ -259,7 +259,7 @@ A small chip in the panel header: "Skin: Dojo ▾" cycling Dojo → LeetCode →
 
 1. **Review and merge** `feat/v3` (read the "Decisions to review" list first). `npm run build`, load `extension/dist` unpacked, start the backend.
 2. **Verify the adapters** on one easy problem per site (LeetCode "Two Sum", HackerRank "Simple Array Sum", any Dojo workout): open the page, run the probe, fix anything empty in the adapter's selector table, rebuild, repeat. Then run once with a wrong answer and once with a compile error, and probe again.
-3. **Supabase** (Rahul, ~45 min):
+3. **Supabase** (Rahul, ~45 min): **DONE 4 Dec on `feat/v3-supabase`** (project in Mumbai, email + password sign-in with email confirmation off, `solved` also has `language`, `max_level`, `unaided`, `runs`, `time_to_solve_ms`; see the README privacy section). Original notes:
    - New project. SQL:
      ```sql
      create table profiles (
@@ -298,4 +298,4 @@ A small chip in the panel header: "Skin: Dojo ▾" cycling Dojo → LeetCode →
 - LeetCode and HackerRank mock pages: the content script finds the page, the snapshot carries the site-prefixed key, title, statement sections, test result and language, an unsupported editor language is flagged, and the LeetCode drop scan and HackerRank pulse scan draw.
 - `/contest/*` (LeetCode), `/contests/*` and `/test/*` (HackerRank): no snapshot, no overlay host, no probe output.
 
-**NOT verified (needs the live sites, morning step 2):** every selector in `LEETCODE_SELECTORS` and `HACKERRANK_SELECTORS`, how each site words its verdicts, whether LeetCode's and HackerRank's Monaco exposes `window.monaco` and `getEditors()` the way the MAIN-world script assumes, the language picker text, the hint toggles on LeetCode, and whether either site's CSP blocks the overlay iframe. The Supabase swap (step 3) is not started: `auth.ts` is a local stub.
+**NOT verified (needs the live sites, morning step 2):** every selector in `LEETCODE_SELECTORS` and `HACKERRANK_SELECTORS`, how each site words its verdicts, whether LeetCode's and HackerRank's Monaco exposes `window.monaco` and `getEditors()` the way the MAIN-world script assumes, the language picker text, the hint toggles on LeetCode, and whether either site's CSP blocks the overlay iframe. The Supabase swap (step 3) is done on `feat/v3-supabase`.

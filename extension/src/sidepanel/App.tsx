@@ -267,7 +267,14 @@ export function App() {
       )}
       {ready && win && memory && snapshot.testResult && (
         <>
-          <WinCard result={snapshot.testResult} memory={memory} resolveNote={resolveNote} challengeKey={snapshot.challengeKey} />
+          <WinCard
+            result={snapshot.testResult}
+            memory={memory}
+            resolveNote={resolveNote}
+            challengeKey={snapshot.challengeKey}
+            signedIn={!!session}
+            onSignIn={() => setScreen('profile')}
+          />
           <TeachFooter snapshot={snapshot} memory={memory} locked={resolve.locked} resetKey={snapshot.challengeKey} />
         </>
       )}

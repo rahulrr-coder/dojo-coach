@@ -6,6 +6,8 @@ import { formatDuration } from '../shared/solved';
 import { prefersReducedMotion } from './useTypewriter';
 import { doneOf, thinkingPath } from '../shared/ladder';
 import { loadThread } from '../shared/thread';
+import { CLOUD } from '../shared/auth';
+import { markNudgeSeen, nudgeSeen } from '../shared/nudge';
 
 const BURST = 18; // sparks in the burst behind the score
 const COUNT_MS = 700;
@@ -34,12 +36,30 @@ export function WinCard({
   memory,
   resolveNote,
   challengeKey = '',
+  signedIn = false,
+  onSignIn,
 }: {
   result: TestResult;
   memory: ChallengeMemory;
   resolveNote: string;
   challengeKey?: string; // to read the thinking ladder this student climbed (saved with the thread)
+  signedIn?: boolean;
+  onSignIn?: () => void; // opens the profile screen
 }) {
+  // Signed out with accounts on: offer sign-in once, on this win only.
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    if (!CLOUD || signedIn || !onSignIn) return;
+    let live = true;
+    void nudgeSeen().then((seen) => {
+      if (!live || seen) return;
+      setNudge(true);
+      void markNudgeSeen();
+    });
+    return () => {
+      live = false;
+    };
+  }, [signedIn, onSignIn]);
   const [path, setPath] = useState('');
   useEffect(() => {
     if (!challengeKey) return;
@@ -86,7 +106,13 @@ export function WinCard({
       <p className="win-skill-label">YOU GOT BETTER AT</p>
       <p className="win-skill">{skillFor(memory)}</p>
       {resolveNote && <p className="win-note">{resolveNote}</p>}
-      <p className="win-saved">Saved on this computer only.</p>
+      {nudge && !signedIn ? (
+        <button type="button" className="win-nudge" onClick={onSignIn}>
+          Sign in to keep your progress on any computer
+        </button>
+      ) : (
+        <p className="win-saved">{signedIn && CLOUD ? 'Synced to your account.' : 'Saved on this computer only.'}</p>
+      )}
     </div>
   );
 }

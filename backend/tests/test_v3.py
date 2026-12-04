@@ -247,7 +247,8 @@ def test_user_prompt_has_the_site_line(site, line):
 
 def test_site_notes_say_what_the_student_writes():
     assert "no input reading" in SITE_NOTES["leetcode"]
-    assert "may or may not" in SITE_NOTES["hackerrank"]
+    assert "can NOT see" in SITE_NOTES["hackerrank"]
+    assert "never ask them to change that line" in SITE_NOTES["hackerrank"]
 
 
 def test_default_prompt_is_dojo_intermediate_understand():

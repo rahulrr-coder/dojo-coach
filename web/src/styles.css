@@ -126,3 +126,18 @@ td { font-family: var(--font-mono); font-size: 13px; }
   .tile { flex-direction: row; justify-content: space-between; align-items: center; min-height: 0; }
   .tile-num { font-size: 26px; }
 }
+
+/* Profile */
+.skills { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.skills legend { font-weight: 600; font-size: 14px; margin-bottom: 6px; padding: 0; }
+.skill {
+  display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'radio name' 'radio blurb';
+  gap: 0 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: 10px; cursor: pointer; font-weight: 400;
+}
+.skill.on { border-color: var(--gold-line); background: var(--gold-soft); }
+.skill input { grid-area: radio; width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--gold); }
+.skill-name { grid-area: name; font-weight: 600; }
+.skill-blurb { grid-area: blurb; }
+.confirm { border: 1px solid color-mix(in srgb, var(--red) 40%, transparent); border-radius: 10px; padding: 12px 14px; }
+.confirm p { margin-top: 0; }

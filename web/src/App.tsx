@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import SignIn from './views/SignIn';
 import Progress from './views/Progress';
+import Profile from './views/Profile';
 
 export type View = 'signin' | 'progress' | 'profile';
 
@@ -69,7 +70,7 @@ function Shell() {
         ) : !session ? (
           <SignIn />
         ) : current === 'profile' ? (
-          <p className="muted">Profile</p>
+          <Profile session={session} />
         ) : (
           <Progress />
         )}

@@ -41,10 +41,9 @@ export function isFailing(result: TestResult | null | undefined): boolean {
   return !!result && (result.passed < result.total || !!result.checksFailed);
 }
 
-// Win screen: the latest run passes everything and the student needed some help
-// or had at least one failing run first.
+// Win screen: the latest run passes everything and the coach saw a run or gave a hint.
 export function showWin(result: TestResult | null | undefined, memory: ChallengeMemory | null): boolean {
   if (!allPassed(result) || !memory) return false;
-  const failedBefore = memory.attempts.some((a) => a.total > 0 && (a.passed < a.total || !!a.checksFailed));
-  return memory.hints.length > 0 || failedBefore;
+  // Any run the coach saw counts, including a first-try pass with no help.
+  return memory.attempts.length > 0 || memory.hints.length > 0;
 }

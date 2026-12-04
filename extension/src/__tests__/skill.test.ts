@@ -39,11 +39,11 @@ describe('showWin', () => {
     expect(allPassed(run(14, 15))).toBe(false);
     expect(showWin(run(14, 15), mem([hint({})]))).toBe(false);
   });
-  it('needs help or an earlier failing run', () => {
+  it('shows for any seen run, first-try pass included', () => {
     expect(showWin(run(15, 15), mem())).toBe(false);
     expect(showWin(run(15, 15), mem([hint({})]))).toBe(true);
     expect(showWin(run(15, 15), mem([], [att(3, 15), att(15, 15)]))).toBe(true);
-    expect(showWin(run(15, 15), mem([], [att(15, 15)]))).toBe(false);
+    expect(showWin(run(15, 15), mem([], [att(15, 15)]))).toBe(true);
   });
 });
 

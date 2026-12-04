@@ -1,4 +1,4 @@
-// The one Supabase client, built from the anon key (hard rule 4: never the service_role key).
+// The one Supabase client, built from the public anon key only (hard rule 4: never a secret key).
 // Null when web/.env is missing either value; App then shows the setup screen and nothing else.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 

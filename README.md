@@ -106,6 +106,31 @@ Build options (environment variables for `npm run build`):
 - **Hints:** only hints the student has already opened are read (Dojo, and LeetCode toggles that are already open). The extension never clicks anything on the page.
 - **Cold re-solve (Dojo only):** a challenge that needed level 2 or 3 help returns after 48 hours with the coach locked. A comparison card shows first time vs this time.
 
+## Web app
+
+A small website, in `web/`, where a student signs in with the **same account the extension uses** and sees and edits their own profile and progress (`docs/PLAN-web.md`).
+
+- **Progress:** problems solved on Dojo, LeetCode and HackerRank; a by-language table (solved, solved on your own, hints per problem, deepest hint level on average); recent solves, newest first, with site and language filters.
+- **Profile:** display name and skill level (Beginner / Intermediate / Advanced). The extension uses the new skill level the next time its panel opens.
+- **Delete my progress** removes your solved rows and profile row. Your sign-in account stays (deleting it needs a key that never goes in a browser): ask the team for a full account deletion.
+- **Sign in / Create account / Sign out** with email and password. Password reset by email is not built yet: ask the team.
+
+Run it:
+
+```bash
+cd web && npm install
+```
+
+Copy `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from `extension/.env` into `web/.env` (git-ignored; see `web/.env.example`), then:
+
+```bash
+npm run dev
+```
+
+`npm test` runs the unit tests and `npm run build` makes a static build in `web/dist/`.
+
+What is stored: exactly what the extension already syncs (see Privacy): the profile (display name, skill level) and one row per solved problem (site, problem id, title, when, language, hints used, deepest hint level, solved without hints, runs, time to solve). Never code, hints' text or coach replies. The web app has no server of its own; it talks only to Supabase, with the public anon key, and row-level security limits every read and write to your own rows.
+
 ## Privacy
 
 - Code, test results and attempt history live in `chrome.storage.local` in the student's browser.

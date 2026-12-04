@@ -46,7 +46,7 @@ export const SKINS: Record<Site, Skin> = {
     accentText: '#FFB84D',
     onAccent: '#1A1A1A',
     second: '#2CBB5D',
-    scan: 'drop',
+    scan: 'sweep',
     logPrompt: 'leet-coach',
   },
   hackerrank: {
@@ -58,7 +58,7 @@ export const SKINS: Record<Site, Skin> = {
     accentText: '#5BF29A',
     onAccent: '#0E141E',
     second: '#39C6FF',
-    scan: 'pulse',
+    scan: 'sweep',
     logPrompt: 'hr-coach',
   },
 };

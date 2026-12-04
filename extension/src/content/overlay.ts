@@ -288,7 +288,7 @@ async function openPanel(): Promise<void> {
   seenRun = coach.failedRun;
   const info = scanInfo?.();
   const regions = info ? Object.values(info.regions).some((r) => !!r) : false;
-  if (!coach.locked && info && shadow && regions && info.key && !scanned.has(info.key) && !scanReduced()) {
+  if (info && shadow && regions && info.key && !scanned.has(info.key) && !scanReduced()) {
     scanned.add(info.key);
     scanning = true;
     const at = icon?.getBoundingClientRect(); // where the pulse variant grows from

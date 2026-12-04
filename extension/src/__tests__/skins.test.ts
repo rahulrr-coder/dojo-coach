@@ -30,8 +30,8 @@ describe('skinFor(site, override)', () => {
 
   it('has the palette, scan variant and log prompt from the plan', () => {
     expect(SKINS.dojo).toMatchObject({ ink: '#0E0D13', accent: '#EF3837', second: '#F0B847', scan: 'sweep', logPrompt: 'coach' });
-    expect(SKINS.leetcode).toMatchObject({ ink: '#1A1A1A', accent: '#FFA116', second: '#2CBB5D', scan: 'drop', logPrompt: 'leet-coach' });
-    expect(SKINS.hackerrank).toMatchObject({ ink: '#0E141E', accent: '#00EA64', second: '#39C6FF', scan: 'pulse', logPrompt: 'hr-coach' });
+    expect(SKINS.leetcode).toMatchObject({ ink: '#1A1A1A', accent: '#FFA116', second: '#2CBB5D', scan: 'sweep', logPrompt: 'leet-coach' });
+    expect(SKINS.hackerrank).toMatchObject({ ink: '#0E141E', accent: '#00EA64', second: '#39C6FF', scan: 'sweep', logPrompt: 'hr-coach' });
   });
 });
 

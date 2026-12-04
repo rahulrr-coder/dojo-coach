@@ -182,7 +182,7 @@ export default function Profile({ session }: { session: Session }) {
           </button>
         ) : (
           <div className="confirm">
-            <p>This removes your solved problems and profile from your account. Your code was never stored. This can't be undone. If you're still signed in to the extension on another computer, it uploads that computer's solves again the next time you open it, so sign out there first.</p>
+            <p>This removes your solved problems and profile from your account. Your code was never stored. This can't be undone. If the extension is still signed in on any computer, it uploads that computer's solves again the next time you open it, so sign out of the extension first.</p>
             <div className="row">
               <button type="button" className="danger" onClick={remove} disabled={deleting}>
                 {deleting ? 'Deleting…' : 'Delete'}

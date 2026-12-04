@@ -105,7 +105,8 @@ export default function Progress() {
     <div className="progress-layout">
       <section className="hero" aria-labelledby="progress-title">
         <h1 id="progress-title">
-          <span className="num">{total}</span> {summary.total === 1 ? 'problem' : 'problems'} solved
+          <span className="num">{total}</span> {summary.total === 1 ? 'problem' : 'problems'}{' '}
+          <span className="solved-word">solved</span>
         </h1>
         <p className="lede muted">
           {summary.unaidedTotal} on your own, {summary.total - summary.unaidedTotal} with hints.

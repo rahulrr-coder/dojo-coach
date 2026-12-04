@@ -241,6 +241,9 @@ export function Coach({
   const lastCoach = entries.reduce((last, e, i) => (e.kind === 'coach' ? i : last), -1);
   const cut = lastCoach > 0 && entries[lastCoach - 1]?.kind === 'student' ? lastCoach - 1 : Math.max(lastCoach, 0);
   const earlier = entries.slice(0, cut);
+  // A bigger hint opens only after the student has answered the coach in their own words at least once
+  // in this exchange, so hints are earned, not clicked through.
+  const engaged = lastCoach > 0 && entries[lastCoach - 1]?.kind === 'student';
   const recent = entries.slice(cut);
 
   const shownCase = result?.selectedCase && !result.selectedCase.hidden ? result.selectedCase : null;
@@ -279,7 +282,9 @@ export function Coach({
               <button type="button" className="primary fix-it" onClick={() => onYourTurn?.()}>
                 I'll fix it myself
               </button>
-              {deeper ? (
+              {deeper && !engaged ? (
+                <span className="last-hint">Answer the question above in your own words first. Then I can go deeper.</span>
+              ) : deeper ? (
                 <button type="button" className="deeper" disabled={loading} onClick={() => void ask(deeper)}>
                   Still stuck? Bigger hint
                 </button>
@@ -307,11 +312,19 @@ export function Coach({
       <section className="coach">
         <div className="intro">
           <p className="intro-title">Give it a try first.</p>
-          <p className="intro-sub">Write your own code and run the tests. If you're still stuck, I'm here.</p>
+          {snapshot.site !== 'hackerrank' && (
+            <p className="intro-sub">Write your own code and run the tests. If you're still stuck, I'm here.</p>
+          )}
         </div>
         <ul className="try-steps">
-          <li className={edited ? 'done' : undefined}>Write your own code</li>
-          <li>Run Tests</li>
+          {snapshot.site === 'hackerrank' ? (
+            <li>Run your code</li>
+          ) : (
+            <>
+              <li className={edited ? 'done' : undefined}>Write your own code</li>
+              <li>Run Tests</li>
+            </>
+          )}
         </ul>
         <TeachFooter snapshot={snapshot} memory={memory} locked resetKey={challengeId} />
       </section>

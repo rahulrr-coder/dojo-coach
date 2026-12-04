@@ -42,8 +42,7 @@
     {
       "matches": [
         "https://kalvium.community/*",
-        "https://leetcode.com/*",
-        "https://www.hackerrank.com/*"
+        "https://leetcode.com/*"
       ],
       "js": [
         "content-main.js"

@@ -77,8 +77,12 @@ SITE_NOTES = {
         "there is no input reading or printing to write."
     ),
     "hackerrank": (
-        "Site: HackerRank. Reading input and printing may or may not be part of the starter code: "
-        "look at the student's code before assuming either."
+        "Site: HackerRank. You can NOT see the student's code here (HackerRank blocks extensions), so the code "
+        "is empty: work only from the problem, the test input, the student's output, the expected output and "
+        "the error text. The student only writes inside the given function; the code that reads input and "
+        "writes the result is HackerRank's own starter code, which they don't edit. If an error points at a "
+        "line in that starter code (for example where the result is written out), explain it as what the "
+        "student's function returns or does, and never ask them to change that line. Don't cite line numbers."
     ),
 }
 

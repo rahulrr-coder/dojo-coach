@@ -25,8 +25,8 @@ const MAX_STATEMENT_CHARS = 8000;
 
 // First line of a result. "Congratulations..." (sample cases or whole submission passed) counts as passed.
 const VERDICT_RE =
-  /^(Compilation error|Compile error|Wrong Answer|Runtime Error|Terminated due to timeout|Time ?limit exceeded|Congratulations\b.*|Accepted)$/i;
-const COUNT_RE = /(\d+)\s*(?:\/|out of)\s*(\d+)\s*(?:test ?cases?|tests)/i;
+  /^(Compilation error|Compile error|Wrong Answer|Runtime Error|Terminated due to timeout|Time ?limit exceeded|Congratulations\b.*|Accepted)(?:\s*[:;][()DPp]?)?$/i;
+const COUNT_RE = /(\d+)\s*(?:\/|out of)\s*(\d+)\s*(?:test ?cases?|tests)(?:\s+(passed|failed))?/i;
 const RUNNING_RE = /^\s*(Processing|Running|Compiling|Submitting|Evaluating)(\.{1,3}|…)?\s*$/i;
 const LANGUAGE_RE =
   /^(Python ?\d*(?:\.\d+)*|PyPy ?\d*|C\+\+ ?\d*|C ?\d*|C#|Java ?\d*|JavaScript(?: \(Node\.js\))?|TypeScript|Go|Rust|Kotlin|Swift|Ruby|PHP|Scala|Perl|Bash|R|Haskell|Dart)$/i;
@@ -94,11 +94,15 @@ export function parseHackerRankResult(text: string): HackerRankResult | null {
   const lines = text.split('\n').map((l) => l.replace(/\s+$/, ''));
   const at = lines.findIndex((l) => VERDICT_RE.test(l.trim()));
   if (at < 0) return null;
-  const verdict = lines[at].trim();
-  const passedAll = /^congratulations/i.test(verdict);
+  const verdict = lines[at].trim().replace(/\s*[:;][()DPp]?$/, ''); // "Wrong Answer :(" -> "Wrong Answer"
+  const passedAll = /^(congratulations|accepted)/i.test(verdict);
   const count = text.match(COUNT_RE);
-  const total = count ? Number(count[2]) : 1;
-  const passed = count ? Number(count[1]) : passedAll ? 1 : 0;
+  const total = count ? Math.max(1, Number(count[2])) : 1;
+  // "2/2 test cases failed" counts failures, not passes.
+  let passed = count ? (count[3]?.toLowerCase() === 'failed' ? total - Number(count[1]) : Number(count[1])) : passedAll ? total : 0;
+  // A failing verdict is never a full pass, whatever the counts say (no false win screens).
+  if (!passedAll) passed = Math.min(passed, total - 1);
+  passed = Math.max(0, passed);
 
   const blocks: Record<'input' | 'output' | 'expected' | 'message', string[]> = { input: [], output: [], expected: [], message: [] };
   let current: keyof typeof blocks | null = null;
@@ -108,7 +112,7 @@ export function parseHackerRankResult(text: string): HackerRankResult | null {
     else if (label.startsWith('your output') || label === 'output') current = 'output';
     else if (label.startsWith('expected output')) current = 'expected';
     else if (label === 'compiler message' || label.startsWith('error (stderr)')) current = 'message';
-    else if (/^test ?case\s*\d+$/.test(label) || COUNT_RE.test(label)) continue; // tabs and counts
+    else if (/^(sample )?test ?case\s*\d+$/.test(label) || COUNT_RE.test(label) || label === 'download') continue; // tabs, counts, links
     else if (current) blocks[current].push(raw);
   }
   const join = (ls: string[]) => ls.join('\n').trim();
@@ -248,5 +252,6 @@ export const hackerrankAdapter: SiteAdapter = {
   readOpenedHints: () => [], // HackerRank: nothing read (hard rule 5: only hints the student opened, none supported)
   languageFromPage,
   runState,
+  readsCode: false,
   regions,
 };

@@ -41,7 +41,11 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 // tabs. Inject fresh copies so open tabs keep working without a page reload.
 async function injectContentScripts(tabId: number): Promise<void> {
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['content-main.js'], world: 'MAIN' });
+    // HackerRank blocks extensions from its editor (and logs a security event), so the editor
+    // reader never runs there; coaching on HackerRank uses the problem and the test results only.
+    const host = (await chrome.tabs.get(tabId)).url ?? '';
+    if (!/^https:\/\/www\.hackerrank\.com\//.test(host))
+      await chrome.scripting.executeScript({ target: { tabId }, files: ['content-main.js'], world: 'MAIN' });
     await chrome.scripting.executeScript({ target: { tabId }, files: ['content-isolated.js'] });
   } catch (err) {
     console.warn('[dojo-coach] could not inject into tab', tabId, err);

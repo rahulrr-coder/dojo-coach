@@ -210,3 +210,45 @@ describe('HackerRank parsing helpers', () => {
     expect(parseHackerRankResult('Run Code\nSubmit Code')).toBeNull();
   });
 });
+
+// Live HackerRank text, 4 Dec 2026 (Compare the Triplets, a wrong answer). It once showed a false win.
+describe('HackerRank result text from the live site', () => {
+  const wrong = [
+    'Wrong Answer :(',
+    '2/2 test cases failed',
+    'Sample Test case 0',
+    'Sample Test case 1',
+    'Compiler Message',
+    'Wrong Answer',
+    'Input (stdin)',
+    'Download',
+    '5 6 7',
+    '3 6 10',
+    'Your Output (stdout)',
+    'Download',
+    '1 0',
+    'Expected Output',
+    'Download',
+    '1 1',
+  ].join('\n');
+
+  it('reads "N/M test cases failed" as failures, never a win', () => {
+    const r = parseHackerRankResult(wrong)!;
+    expect(r.verdict).toBe('Wrong Answer');
+    expect(r).toMatchObject({ passed: 0, total: 2 });
+    expect(r.input).toBe('5 6 7\n3 6 10');
+    expect(r.output).toBe('1 0');
+    expect(r.expected).toBe('1 1');
+    expect(r.message).toBe('Wrong Answer');
+  });
+
+  it('a failing verdict is never a full pass, whatever the count says', () => {
+    expect(parseHackerRankResult('Wrong Answer\n3/3 test cases')!.passed).toBe(2);
+  });
+
+  it('a pass still counts as a pass', () => {
+    const r = parseHackerRankResult('Congratulations!\nYou passed the sample test case.\n2/2 test cases passed')!;
+    expect(r).toMatchObject({ passed: 2, total: 2 });
+    expect(parseHackerRankResult('Congratulations :)')!).toMatchObject({ passed: 1, total: 1 });
+  });
+});

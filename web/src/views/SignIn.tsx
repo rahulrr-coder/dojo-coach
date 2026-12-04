@@ -46,7 +46,16 @@ export default function SignIn() {
   const creating = mode === 'create';
   return (
     <section className="signin" aria-labelledby="signin-title">
-      <div className="signin-inner">
+      <div className="signin-side" aria-hidden="true">
+        <h2>Every solve, on your own, adds a strip.</h2>
+        <p className="muted">Your belt follows you from the extension to this page. Gold for problems you solved alone, coral for the ones that took hints.</p>
+        <div className="belt">
+          {[0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0].map((h, i) => (
+            <span key={i} className={`knot ${h ? 'helped' : 'own'}`} style={{ '--i': i } as React.CSSProperties} />
+          ))}
+        </div>
+      </div>
+      <div className="signin-inner panel">
         <h1 id="signin-title">{creating ? 'Start your record' : 'Welcome back'}</h1>
         <p className="lede muted">
           {creating ? 'One account for the extension and this page.' : 'Sign in with the account you use in the Dojo Coach extension.'}

@@ -102,10 +102,15 @@ export default function Profile({ session }: { session: Session }) {
   const pick = skillLevel ? SKILL_LEVELS.indexOf(skillLevel) : 0;
   return (
     <div className="profile" aria-busy={!loaded}>
-      <h1>{loaded && displayName ? displayName : 'Your profile'}</h1>
+      <div className="who">
+        <span className="avatar" aria-hidden="true">
+          {(loaded && displayName ? displayName : session.user.email ?? '?').trim().charAt(0).toUpperCase()}
+        </span>
+        <h1>{loaded && displayName ? displayName : 'Your profile'}</h1>
+      </div>
       <p className="lede muted">{session.user.email}</p>
 
-      <form onSubmit={save} className="form">
+      <form onSubmit={save} className="form panel">
         <label className="field">
           Display name
           <input

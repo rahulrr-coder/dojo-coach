@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import SignIn from './views/SignIn';
 
 export type View = 'signin' | 'progress' | 'profile';
 
 export default function App() {
   if (!supabase) return <MissingEnv />;
-  return <Signed />;
+  return <Shell />;
 }
 
 function MissingEnv() {
@@ -19,9 +20,10 @@ function MissingEnv() {
   );
 }
 
-function Signed() {
+function Shell() {
   // undefined = the first session read is still pending (no flash of the sign-in screen).
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [view, setView] = useState<View>('progress');
 
   useEffect(() => {
     let live = true;
@@ -35,19 +37,42 @@ function Signed() {
     };
   }, []);
 
-  if (session === undefined)
-    return (
-      <main className="page">
-        <p className="muted" aria-live="polite">
-          Loading…
-        </p>
-      </main>
-    );
+  // Signed out always shows sign-in; signing in lands on progress.
+  const current: View = session ? (view === 'signin' ? 'progress' : view) : 'signin';
 
   return (
-    <main className="page">
-      <h1>Dojo Coach</h1>
-      <p className="muted">{session ? `Signed in as ${session.user.email}` : 'Signed out'}</p>
-    </main>
+    <>
+      <header className="top">
+        <div className="top-inner">
+          <span className="brand">
+            <img src="/favicon.png" alt="" width={28} height={28} />
+            Dojo Coach
+          </span>
+          {session && (
+            <nav aria-label="Pages" className="tabs">
+              <button type="button" aria-current={current === 'progress' ? 'page' : undefined} onClick={() => setView('progress')}>
+                Progress
+              </button>
+              <button type="button" aria-current={current === 'profile' ? 'page' : undefined} onClick={() => setView('profile')}>
+                Profile
+              </button>
+            </nav>
+          )}
+        </div>
+      </header>
+      <main className="page">
+        {session === undefined ? (
+          <p className="muted" aria-live="polite">
+            Loading…
+          </p>
+        ) : !session ? (
+          <SignIn />
+        ) : current === 'profile' ? (
+          <p className="muted">Profile</p>
+        ) : (
+          <p className="muted">Progress</p>
+        )}
+      </main>
+    </>
   );
 }

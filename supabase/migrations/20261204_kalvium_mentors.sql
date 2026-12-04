@@ -4,8 +4,12 @@
 
 create or replace function is_kalvium() returns boolean
 language sql stable as $$
-  select coalesce(lower(auth.jwt() ->> 'email') like '%@kalvium.community'
-               or lower(auth.jwt() ->> 'email') like '%@kalvium.com', false);
+  -- Only Google-verified addresses count: with email confirmation off, a password sign-up could claim any address.
+  select coalesce(
+    (auth.jwt() -> 'app_metadata' -> 'providers') ? 'google'
+    and (lower(auth.jwt() ->> 'email') like '%@kalvium.community'
+         or lower(auth.jwt() ->> 'email') like '%@kalvium.com'),
+    false);
 $$;
 
 -- Same signature and return as before; only Kalvium accounts may create squads.

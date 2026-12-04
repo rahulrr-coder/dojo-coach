@@ -19,5 +19,10 @@
 .mt-last { color: var(--ink-2); }
 .mt-quiet { color: var(--ink-3); font-size: 13px; }
 .mt-confirm { display: inline-flex; gap: 6px; align-items: center; }
+.mt-invites { display: grid; gap: 8px; margin-top: 16px; }
+.mt-invites h3 { margin: 0; }
+.mt-invites textarea { width: 100%; min-height: 96px; font: inherit; padding: 8px; border: 1px solid var(--mist); border-radius: 8px; background: var(--raise); color: var(--ink); }
+.mt-invite-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mt-invite-list li { display: flex; justify-content: space-between; gap: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 480px) { .tabs button { padding: 8px 6px; font-size: 13px; } }

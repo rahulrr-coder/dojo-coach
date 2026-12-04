@@ -19,3 +19,9 @@ export function lastActive(d: Date | null, now = Date.now()): string {
   const days = Math.floor((now - d.getTime()) / DAY);
   return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
 }
+
+// One email per line or comma-separated: trimmed, lowercased, de-duplicated, invalid ones dropped.
+export function parseEmails(text: string): string[] {
+  const ok = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  return [...new Set(text.split(/[\n,;]+/).map((e) => e.trim().toLowerCase()).filter((e) => ok.test(e)))];
+}

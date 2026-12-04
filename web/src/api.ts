@@ -164,7 +164,7 @@ export interface BoardRow {
 }
 
 // The database raises plain sentences ('Squad not found'); keep those, hide anything technical.
-const SQUAD_MESSAGES = ['Squad not found', 'Squad is full', 'Not a member', 'You can own at most 10 squads', 'Only Kalvium accounts can create squads', 'Only Kalvium accounts can use mentor tools', 'Not your squad', 'You cannot remove yourself'];
+const SQUAD_MESSAGES = ['Squad not found', 'Squad is full', 'Not a member', 'You can own at most 10 squads', 'Only Kalvium accounts can create squads', 'Only Kalvium accounts can use mentor tools', 'Not your squad', 'You cannot remove yourself', 'This squad is invite-only. Ask your mentor to add your email.', 'An invite list can hold at most 200 emails'];
 function squadError(message: string): Error {
   const known = SQUAD_MESSAGES.find((m) => message.includes(m));
   return new Error(known ?? friendlyDataError(message));
@@ -303,4 +303,22 @@ export async function mentorSquadMembers(squadId: string): Promise<MentorMember[
 
 export async function mentorRemoveMember(squadId: string, userId: string): Promise<void> {
   await rpc('mentor_remove_member', { p_squad: squadId, p_user: userId });
+}
+
+// ---------- Squad invite lists ----------
+// Optional per squad (supabase/migrations/20261204_squad_invites.sql). Emails are stored only for that
+// squad and shown only to its owner.
+
+export interface Invite {
+  email: string;
+  joined: boolean;
+}
+
+export async function mentorSetInvites(squadId: string, emails: string[]): Promise<number> {
+  return num(await rpc('mentor_set_invites', { p_squad: squadId, p_emails: emails }));
+}
+
+export async function mentorGetInvites(squadId: string): Promise<Invite[]> {
+  const data = await rpc('mentor_get_invites', { p_squad: squadId });
+  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({ email: String(r.email ?? ''), joined: r.joined === true }));
 }

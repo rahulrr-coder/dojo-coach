@@ -139,6 +139,12 @@ Each problem counts once: 3 points if solved on your own, 2 with a light hint, 1
 
 Setup: run `supabase/migrations/20261204_squads.sql` once in the Supabase SQL editor.
 
+## Kalvium mentor dashboard
+
+Accounts with a `@kalvium.community` or `@kalvium.com` email get a **Mentors** tab ("Dojo Coach for Kalvium"). Only Kalvium accounts can create squads (students still join with a code). A mentor sees, for squads they own: members, solves this week, share solved on their own, and per member display name, points, solved, on your own, per-site counts (Dojo, LeetCode, HackerRank) and last active, with an "inactive 7+ days" marker and Remove member. Never code, chats, emails or problem titles. The tab is only hidden for other users; the database enforces access (`is_kalvium()`, squad ownership).
+
+Setup: run `supabase/migrations/20261204_kalvium_mentors.sql` once in the Supabase SQL editor, after the squads migration. It also makes `create_squad` Kalvium-only.
+
 ## Privacy
 
 - Code, test results and attempt history live in `chrome.storage.local` in the student's browser.

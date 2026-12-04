@@ -6,8 +6,10 @@ import Progress from './views/Progress';
 import Profile from './views/Profile';
 import Landing from './views/Landing';
 import Squads from './views/Squads';
+import Mentors from './views/Mentors';
+import { isKalviumEmail } from './api';
 
-export type View = 'signin' | 'progress' | 'squads' | 'profile';
+export type View = 'signin' | 'progress' | 'squads' | 'mentors' | 'profile';
 
 export default function App() {
   if (!supabase) return <MissingEnv />;
@@ -50,7 +52,9 @@ function Shell() {
   }, []);
 
   // Signed out always shows sign-in; signing in lands on progress.
-  const current: View = session ? (view === 'signin' ? 'progress' : view) : 'signin';
+  const showMentors = isKalviumEmail(session?.user.email);
+  const tabs: View[] = showMentors ? ['progress', 'squads', 'mentors', 'profile'] : ['progress', 'squads', 'profile'];
+  const current: View = session ? (view === 'signin' || (view === 'mentors' && !showMentors) ? 'progress' : view) : 'signin';
 
   return (
     <>
@@ -66,13 +70,18 @@ function Shell() {
             </button>
           )}
           {session && (
-            <nav aria-label="Pages" className="tabs" style={{ '--tab': current === 'profile' ? 2 : current === 'squads' ? 1 : 0 } as React.CSSProperties}>
+            <nav aria-label="Pages" className="tabs" style={{ '--tab': tabs.indexOf(current), '--tabs': tabs.length } as React.CSSProperties}>
               <button type="button" aria-current={current === 'progress' ? 'page' : undefined} onClick={() => setView('progress')}>
                 Progress
               </button>
               <button type="button" aria-current={current === 'squads' ? 'page' : undefined} onClick={() => setView('squads')}>
                 Squads
               </button>
+              {showMentors && (
+                <button type="button" aria-current={current === 'mentors' ? 'page' : undefined} onClick={() => setView('mentors')}>
+                  Mentors
+                </button>
+              )}
               <button type="button" aria-current={current === 'profile' ? 'page' : undefined} onClick={() => setView('profile')}>
                 Profile
               </button>
@@ -101,6 +110,8 @@ function Shell() {
               )
             ) : current === 'profile' ? (
               <Profile session={session} />
+            ) : current === 'mentors' ? (
+              <Mentors email={session.user.email} />
             ) : current === 'squads' ? (
               <Squads userId={session.user.id} />
             ) : (

@@ -83,7 +83,7 @@ function CoachDemo() {
           <span className="caret" aria-hidden="true" />
         </p>
         <div className={`move${question ? ' on' : ''}`}>
-          <span className="move-label">YOUR MOVE</span>
+          <span className="move-label">Your move</span>
           <p>{question}</p>
         </div>
         <figcaption className="demo-foot">
@@ -174,7 +174,7 @@ export default function Landing({ onSignIn }: { onSignIn: () => void }) {
                 Every correct slow answer is a real answer.
               </p>
               <div className="move">
-                <span className="move-label">YOUR MOVE</span>
+                <span className="move-label">Your move</span>
                 <p>Describe the slowest way that still works.</p>
               </div>
               <p className="caption">Illustration</p>
